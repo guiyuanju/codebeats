@@ -3,7 +3,6 @@
 use crate::audio_samples::{AudioSample, SamplePlayback};
 use crate::embedded_configs;
 use crate::waveforms::Waveform;
-use device_query::Keycode;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -108,26 +107,6 @@ impl ADSRParams {
             decay_time: 0.08,
             sustain_level: 0.75,
             release_time: 0.3,
-        }
-    }
-
-    /// Create ambient ADSR (slow attack, long sustain, very long release)
-    pub fn ambient() -> Self {
-        Self {
-            attack_time: 0.5,
-            decay_time: 0.3,
-            sustain_level: 0.8,
-            release_time: 1.0,
-        }
-    }
-
-    /// Create bell ADSR (instant attack, fast decay, no sustain, long release)
-    pub fn bell() -> Self {
-        Self {
-            attack_time: 0.001,
-            decay_time: 0.2,
-            sustain_level: 0.0,
-            release_time: 2.0,
         }
     }
 }
@@ -267,7 +246,6 @@ impl NoteState {
 }
 
 pub struct AudioState {
-    pub active_notes: HashMap<Keycode, NoteState>,
     pub active_notes_by_id: HashMap<String, NoteState>,
     sample_rate: f32,
     current_waveform: Waveform,
@@ -304,7 +282,6 @@ impl AudioState {
             .ok();
 
         Self {
-            active_notes: HashMap::new(),
             active_notes_by_id: HashMap::new(),
             sample_rate,
             current_waveform: waveform,
@@ -315,28 +292,6 @@ impl AudioState {
             fart_sample,
             active_sample_playbacks: Vec::new(),
             global_time: 0.0,
-        }
-    }
-
-    #[allow(dead_code)]
-    pub fn start_note(&mut self, keycode: Keycode, frequency: f32, volume: f32) -> f32 {
-        let adjusted_volume = volume * self.master_volume;
-
-        let note_state = NoteState::new(
-            frequency,
-            adjusted_volume,
-            self.default_adsr.clone(),
-            self.current_waveform,
-        );
-        self.active_notes.insert(keycode, note_state);
-
-        adjusted_volume
-    }
-
-    #[allow(dead_code)]
-    pub fn stop_note(&mut self, keycode: Keycode) {
-        if let Some(note_state) = self.active_notes.get_mut(&keycode) {
-            note_state.release();
         }
     }
 
@@ -386,27 +341,10 @@ impl AudioState {
     pub fn generate_sample(&mut self) -> f32 {
         let mut sample = 0.0;
         let dt = 1.0 / self.sample_rate;
-        let mut to_remove = Vec::new();
         let mut to_remove_by_id = Vec::new();
 
         // Update global time
         self.global_time += dt;
-
-        // Process each active note (keycode-based)
-        for (keycode, note_state) in self.active_notes.iter_mut() {
-            // Update envelope
-            let envelope_multiplier = note_state.update_envelope(dt);
-
-            // Check if note should be removed
-            if note_state.is_finished(envelope_multiplier) {
-                to_remove.push(*keycode);
-                continue;
-            }
-
-            // Generate sample for this note
-            let note_sample = note_state.generate_sample(self.sample_rate, envelope_multiplier);
-            sample += note_sample;
-        }
 
         // Process each active note (string ID-based)
         for (key_id, note_state) in self.active_notes_by_id.iter_mut() {
@@ -442,9 +380,6 @@ impl AudioState {
         }
 
         // Remove finished notes
-        for keycode in to_remove {
-            self.active_notes.remove(&keycode);
-        }
         for key_id in to_remove_by_id {
             self.active_notes_by_id.remove(&key_id);
         }
@@ -522,17 +457,16 @@ mod tests {
 
     #[test]
     fn test_note_lifecycle() {
-        use device_query::Keycode;
         let mut state = AudioState::new(44100.0, Waveform::Electronic, 1.0, 1200.0);
 
         // Start note
-        state.start_note(Keycode::A, 440.0, 0.5);
-        assert_eq!(state.active_notes.len(), 1);
+        state.start_note_with_id("A", 440.0, 0.5);
+        assert_eq!(state.active_notes_by_id.len(), 1);
 
         // Stop note
-        state.stop_note(Keycode::A);
+        state.stop_note_with_id("A");
         // Note should still exist but be in release phase
-        assert_eq!(state.active_notes.len(), 1);
+        assert_eq!(state.active_notes_by_id.len(), 1);
     }
 
     #[test]

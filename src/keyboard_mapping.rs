@@ -4,7 +4,6 @@
 //! - Mapping keyboard keys to musical notes using configurable mappings
 //! - Note frequency calculation using standard tuning
 //! - Programming-optimized key assignments for pleasant coding experience
-//! - Rate limiting to prevent high-pitched sounds from rapid key presses
 
 use crate::keyboard_config::KeyboardConfig;
 use device_query::Keycode;
@@ -178,84 +177,6 @@ pub fn get_frequency_and_volume_with_config_virtual(
     Some((frequency, mapping.volume, mapping.note.clone()))
 }
 
-/// Get frequency and volume for a keycode using the provided keyboard configuration
-/// Returns (frequency, volume, note_name) for a given keycode
-#[allow(dead_code)]
-pub fn get_frequency_and_volume_with_config(
-    keycode: Keycode,
-    config: &KeyboardConfig,
-) -> Option<(f32, f32, String)> {
-    let virtual_key = VirtualKeycode::Physical(keycode);
-    get_frequency_and_volume_with_config_virtual(&virtual_key, config)
-}
-
-/// Programming-optimized keyboard mapping (using default config)
-/// Returns (frequency, volume, note_name) for a given keycode
-///
-/// This function maintains backward compatibility by using the default configuration.
-/// For customizable mappings, use get_frequency_and_volume_with_config instead.
-#[allow(dead_code)]
-pub fn get_frequency_and_volume(keycode: Keycode) -> Option<(f32, f32, &'static str)> {
-    // Use a static default config for backward compatibility
-    use std::sync::OnceLock;
-    static DEFAULT_CONFIG: OnceLock<KeyboardConfig> = OnceLock::new();
-    let config = DEFAULT_CONFIG.get_or_init(|| KeyboardConfig::default());
-
-    if let Some((freq, vol, note)) = get_frequency_and_volume_with_config(keycode, config) {
-        // We need to return a &'static str, so we'll need to handle the string conversion
-        // For now, let's use a simple approach - we know our default config uses standard notes
-        let note_static = match note.as_str() {
-            "C2" => "C2",
-            "D2" => "D2",
-            "E2" => "E2",
-            "F2" => "F2",
-            "G2" => "G2",
-            "A2" => "A2",
-            "B2" => "B2",
-            "C3" => "C3",
-            "D3" => "D3",
-            "E3" => "E3",
-            "F3" => "F3",
-            "G3" => "G3",
-            "A3" => "A3",
-            "B3" => "B3",
-            "C4" => "C4",
-            "D4" => "D4",
-            "E4" => "E4",
-            "F4" => "F4",
-            "G4" => "G4",
-            "A4" => "A4",
-            "B4" => "B4",
-            "C5" => "C5",
-            "D5" => "D5",
-            "E5" => "E5",
-            "F5" => "F5",
-            "G5" => "G5",
-            "A5" => "A5",
-            "B5" => "B5",
-            "C6" => "C6",
-            "D6" => "D6",
-            "E6" => "E6",
-            "F6" => "F6",
-            "G6" => "G6",
-            "A6" => "A6",
-            "B6" => "B6",
-            "C7" => "C7",
-            "D7" => "D7",
-            "E7" => "E7",
-            "F7" => "F7",
-            "G7" => "G7",
-            "A7" => "A7",
-            "B7" => "B7",
-            "B1" => "B1",
-            _ => "C4", // Fallback to middle C
-        };
-        Some((freq, vol, note_static))
-    } else {
-        None
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -282,27 +203,6 @@ mod tests {
         let cs4_freq = get_frequency_from_note("C#4").unwrap();
         let db4_freq = get_frequency_from_note("DB4").unwrap();
         assert!((cs4_freq - db4_freq).abs() < 0.01);
-    }
-
-    #[test]
-    fn test_keyboard_mapping() {
-        // Test common programming keys
-        let (freq, vol, note) = get_frequency_and_volume(Keycode::A).unwrap();
-        assert_eq!(note, "C4");
-        assert_eq!(vol, 0.3);
-        assert!((freq - 261.63).abs() < 1.0);
-
-        // Test that we can get frequency and volume for valid keys
-        assert!(get_frequency_and_volume(Keycode::F9).is_some());
-    }
-
-    #[test]
-    fn test_volume_levels() {
-        // Common keys should be louder
-        let (_, common_vol, _) = get_frequency_and_volume(Keycode::E).unwrap();
-        let (_, modifier_vol, _) = get_frequency_and_volume(Keycode::LShift).unwrap();
-
-        assert!(common_vol > modifier_vol);
     }
 
     #[test]

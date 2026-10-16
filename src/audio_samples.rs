@@ -5,7 +5,6 @@
 
 use hound;
 use std::io::Cursor;
-use std::path::Path;
 
 /// Audio sample data loaded from a WAV file
 #[derive(Clone, Debug)]
@@ -19,35 +18,6 @@ pub struct AudioSample {
 }
 
 impl AudioSample {
-    /// Load an audio sample from a WAV file
-    pub fn load_from_file<P: AsRef<Path>>(path: P) -> Result<Self, Box<dyn std::error::Error>> {
-        let mut reader = hound::WavReader::open(path)?;
-        let spec = reader.spec();
-
-        // Read all samples and convert to f32
-        let samples: Result<Vec<f32>, _> = match spec.sample_format {
-            hound::SampleFormat::Float => reader.samples::<f32>().collect(),
-            hound::SampleFormat::Int => {
-                // Convert integer samples to float
-                let bit_depth = spec.bits_per_sample;
-                let max_val = (1 << (bit_depth - 1)) as f32;
-
-                reader
-                    .samples::<i32>()
-                    .map(|sample| sample.map(|s| s as f32 / max_val))
-                    .collect()
-            }
-        };
-
-        let samples = samples?;
-
-        Ok(AudioSample {
-            samples,
-            sample_rate: spec.sample_rate,
-            channels: spec.channels,
-        })
-    }
-
     /// Load an audio sample from byte data (WAV format)
     pub fn load_from_bytes(data: &[u8]) -> Result<Self, Box<dyn std::error::Error>> {
         let cursor = Cursor::new(data);
@@ -136,19 +106,9 @@ impl AudioSample {
         }
     }
 
-    /// Check if the sample playback is finished at a given time
-    pub fn is_finished(&self, time_seconds: f32) -> bool {
-        time_seconds >= self.duration()
-    }
-
     /// Check if the sample playback is finished at a given time with sample rate conversion
     pub fn is_finished_at_sample_rate(&self, time_seconds: f32, target_sample_rate: f32) -> bool {
         time_seconds >= self.duration_at_sample_rate(target_sample_rate)
-    }
-
-    /// Get sample rate for proper resampling
-    pub fn get_sample_rate(&self) -> u32 {
-        self.sample_rate
     }
 }
 
@@ -161,8 +121,6 @@ pub struct SamplePlayback {
     pub start_time: f32,
     /// Volume multiplier for this playback instance
     pub volume: f32,
-    /// Whether this playback instance is still active
-    pub active: bool,
 }
 
 impl SamplePlayback {
@@ -172,16 +130,11 @@ impl SamplePlayback {
             sample,
             start_time,
             volume,
-            active: true,
         }
     }
 
     /// Get the current sample value for this playback instance
     pub fn get_current_sample(&self, current_time: f32, target_sample_rate: f32) -> f32 {
-        if !self.active {
-            return 0.0;
-        }
-
         let elapsed = current_time - self.start_time;
         if elapsed < 0.0 {
             return 0.0;
@@ -204,11 +157,6 @@ impl SamplePlayback {
             && self
                 .sample
                 .is_finished_at_sample_rate(elapsed, target_sample_rate)
-    }
-
-    /// Stop this playback instance
-    pub fn stop(&mut self) {
-        self.active = false;
     }
 }
 
@@ -237,19 +185,11 @@ mod tests {
             channels: 1,
         };
 
-        let mut playback = SamplePlayback::new(sample, 0.0, 0.8);
-
-        // Should be active initially
-        assert!(playback.active);
+        let playback = SamplePlayback::new(sample, 0.0, 0.8);
 
         // Should return sample value multiplied by volume
         let sample_val = playback.get_current_sample(0.0, 44100.0);
         assert!((sample_val - 0.8).abs() < 0.001); // 1.0 * 0.8
-
-        // Should be able to stop
-        playback.stop();
-        assert!(!playback.active);
-        assert_eq!(playback.get_current_sample(0.0, 44100.0), 0.0);
     }
 
     #[test]
@@ -263,31 +203,5 @@ mod tests {
         // At 0.5 seconds, should be halfway between samples
         let mid_sample = sample.get_sample_at_time(0.25, 2.0);
         assert!((mid_sample - 0.5).abs() < 0.001);
-    }
-
-    #[test]
-    fn test_inspect_fart_wav() {
-        if let Err(e) = inspect_wav_file("effects/fart-quick-short.wav") {
-            println!("Could not inspect WAV file: {}", e);
-        }
-    }
-
-    /// Debug utility to inspect WAV file parameters
-    pub fn inspect_wav_file<P: AsRef<Path>>(path: P) -> Result<(), Box<dyn std::error::Error>> {
-        let reader = hound::WavReader::open(path)?;
-        let spec = reader.spec();
-
-        println!("WAV File Info:");
-        println!("  Sample Rate: {} Hz", spec.sample_rate);
-        println!("  Channels: {}", spec.channels);
-        println!("  Bits per Sample: {}", spec.bits_per_sample);
-        println!("  Sample Format: {:?}", spec.sample_format);
-
-        let sample_count = reader.len();
-        let duration = sample_count as f32 / (spec.sample_rate as f32 * spec.channels as f32);
-        println!("  Sample Count: {}", sample_count);
-        println!("  Duration: {:.3} seconds", duration);
-
-        Ok(())
     }
 }

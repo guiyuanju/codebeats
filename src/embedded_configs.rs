@@ -4,11 +4,11 @@
 //! This ensures the binary is self-contained and doesn't require external files.
 
 use crate::keyboard_config::KeyboardConfig;
-use once_cell::sync::Lazy;
 use std::collections::HashMap;
+use std::sync::LazyLock;
 
 // Embed all configuration files at compile time
-static CONFIGS: Lazy<HashMap<&'static str, &'static str>> = Lazy::new(|| {
+static CONFIGS: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| {
     let mut configs = HashMap::new();
 
     // Programming languages
@@ -107,6 +107,7 @@ pub fn get_config_description(name: &str) -> Option<String> {
 mod tests {
     use super::*;
     use crate::audio_samples::AudioSample;
+    use crate::keyboard_mapping::get_frequency_from_note;
 
     #[test]
     fn test_embedded_fart_audio_data() {
@@ -133,6 +134,23 @@ mod tests {
                 sample.sample_rate,
                 sample.channels
             );
+        }
+    }
+
+    #[test]
+    fn test_all_configs_load_with_valid_notes() {
+        for name in get_config_names() {
+            let config = load_config(name).unwrap_or_else(|e| panic!("{}: {}", name, e));
+            assert!(!config.mappings.is_empty(), "{} has no mappings", name);
+            for (key, mapping) in &config.mappings {
+                assert!(
+                    get_frequency_from_note(&mapping.note).is_some(),
+                    "{}: key {} has invalid note {}",
+                    name,
+                    key,
+                    mapping.note
+                );
+            }
         }
     }
 }

@@ -34,7 +34,7 @@
       "description": "else, empty - reuse sixth"
     },
     "F": {
-      "note": "E#5",
+      "note": "F5",
       "volume": 0.2,
       "description": "for, false, freeze - major seventh"
     },
@@ -84,17 +84,17 @@
       "description": "puts, private, proc - comfortable sixth"
     },
     "L": {
-      "note": "E#5",
+      "note": "F5",
       "volume": 0.2,
       "description": "lambda, length, local - comfortable seventh"
     },
     "G": {
-      "note": "E#5",
+      "note": "F5",
       "volume": 0.2,
       "description": "gem, grep - reuse seventh"
     },
     "H": {
-      "note": "E#5",
+      "note": "F5",
       "volume": 0.2,
       "description": "hash, has_key - reuse seventh"
     },
@@ -194,12 +194,12 @@
       "description": "Shift+5 - percent notation (octave)"
     },
     "Key6": {
-      "note": "E#5",
+      "note": "F5",
       "volume": 0.25,
       "description": "Numeric literal - major seventh"
     },
     "Caret": {
-      "note": "E#5",
+      "note": "F5",
       "volume": 0.25,
       "description": "Shift+6 - XOR operator (shares pitch)"
     },
@@ -294,12 +294,12 @@
       "description": "Shift+/ - predicate methods (octave up)"
     },
     "BackSlash": {
-      "note": "E#5",
+      "note": "F5",
       "volume": 0.3,
       "description": "Escape sequences - seventh"
     },
     "Pipe": {
-      "note": "E#5",
+      "note": "F5",
       "volume": 0.35,
       "description": "Shift+\\ - block parameters (shares pitch, emphasized)"
     },
@@ -364,7 +364,7 @@
       "description": "Editing - quiet correction"
     },
     "Delete": {
-      "note": "E#2",
+      "note": "F2",
       "volume": 0.1,
       "description": "Deletion - quiet correction"
     },

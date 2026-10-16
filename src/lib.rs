@@ -33,18 +33,6 @@ pub struct CodeBeatsConfig {
     pub verbose: bool,
 }
 
-impl Default for CodeBeatsConfig {
-    fn default() -> Self {
-        Self {
-            waveform: waveforms::Waveform::Electronic,
-            keyboard_config: keyboard_config::KeyboardConfig::default(),
-            volume: 1.0,
-            filter_cutoff: 1200.0,
-            verbose: false,
-        }
-    }
-}
-
 /// The main CodeBeats engine
 pub struct CodeBeatsEngine {
     audio_state: Arc<Mutex<audio_engine::AudioState>>,
@@ -52,9 +40,6 @@ pub struct CodeBeatsEngine {
     keyboard_tracker: KeyboardStateTracker,
     sequence_detector: sequence_detector::SequenceDetector,
     config: CodeBeatsConfig,
-    is_running: bool,
-    _stream: Box<dyn std::any::Any + Send>, // Keep the audio stream alive
-    log_callback: Option<Arc<Mutex<dyn FnMut(&str) + Send>>>,
 }
 
 impl CodeBeatsEngine {
@@ -71,29 +56,7 @@ impl CodeBeatsEngine {
             keyboard_tracker,
             sequence_detector,
             config,
-            is_running: false,
-            _stream: Box::new(()), // Will be replaced with actual stream
-            log_callback: None,
         })
-    }
-
-    /// Set a callback function for logging
-    pub fn set_log_callback<F>(&mut self, callback: F)
-    where
-        F: FnMut(&str) + Send + 'static,
-    {
-        self.log_callback = Some(Arc::new(Mutex::new(callback)));
-    }
-
-    /// Log a message either to the callback or to stdout
-    fn log(&self, message: &str) {
-        if let Some(ref callback) = self.log_callback {
-            if let Ok(mut cb) = callback.lock() {
-                cb(message);
-            }
-        } else {
-            println!("{}", message);
-        }
     }
 
     /// Setup audio system and return audio state
@@ -136,48 +99,8 @@ impl CodeBeatsEngine {
         Ok(audio_state)
     }
 
-    /// Start the CodeBeats engine
-    pub fn start(&mut self) -> Result<(), Box<dyn std::error::Error>> {
-        if self.is_running {
-            return Ok(());
-        }
-
-        self.is_running = true;
-        if self.config.verbose {
-            self.log(&format!(
-                "🎵 CodeBeats started - {} ({})",
-                self.config.keyboard_config.description, self.config.waveform
-            ));
-            self.log(&format!(
-                "🔊 Audio settings: volume={:.1}, filter={:.0}Hz",
-                self.config.volume, self.config.filter_cutoff
-            ));
-            self.log("💡 Easter egg hint: Try typing 'oppokokoppokosuttenten' for a surprise! 🎉");
-        }
-
-        Ok(())
-    }
-
-    /// Stop the CodeBeats engine
-    pub fn stop(&mut self) {
-        self.is_running = false;
-        if self.config.verbose {
-            self.log("🔇 CodeBeats stopped");
-        }
-    }
-
-    /// Check if the engine is running
-    pub fn is_running(&self) -> bool {
-        self.is_running
-    }
-
     /// Process one iteration of keyboard input
-    /// Returns true if the engine should continue running
-    pub fn process_input(&mut self) -> bool {
-        if !self.is_running {
-            return false;
-        }
-
+    fn process_input(&mut self) {
         let current_keys: Vec<Keycode> = self.device_state.get_keys();
 
         // Get the previous keys for comparison
@@ -218,8 +141,6 @@ impl CodeBeatsEngine {
                 self.handle_key_release(&virtual_key);
             }
         }
-
-        true
     }
 
     /// Handle a key press event
@@ -233,13 +154,13 @@ impl CodeBeatsEngine {
             let actual_volume = state.start_note_with_id(&key_id, frequency, volume);
 
             if self.config.verbose {
-                self.log(&format!(
+                println!(
                     "🎵 Key: {} → {} ({:.1}Hz, vol: {:.2})",
                     key_id, note, frequency, actual_volume
-                ));
+                );
             }
         } else if self.config.verbose {
-            self.log(&format!("⚪ Key: {} (unmapped)", key_id));
+            println!("⚪ Key: {} (unmapped)", key_id);
         }
     }
 
@@ -253,7 +174,7 @@ impl CodeBeatsEngine {
             state.stop_note_with_id(&key_id);
 
             if self.config.verbose {
-                self.log(&format!("🔇 Key: {} → {} (released)", key_id, note));
+                println!("🔇 Key: {} → {} (released)", key_id, note);
             }
         }
     }
@@ -261,7 +182,7 @@ impl CodeBeatsEngine {
     /// Trigger the Easter egg fart sound
     fn trigger_easter_egg(&self) {
         if self.config.verbose {
-            self.log("🎉 Easter egg triggered: おっぽこ　こっぽこ　すってんてん! 💨");
+            println!("🎉 Easter egg triggered: おっぽこ　こっぽこ　すってんてん! 💨");
         }
 
         let mut state = self.audio_state.lock().unwrap();
@@ -273,102 +194,30 @@ impl CodeBeatsEngine {
             );
             state.add_sample_playback(playback);
         } else if self.config.verbose {
-            self.log("⚠️ Fart sample not available for Easter egg");
+            println!("⚠️ Fart sample not available for Easter egg");
         }
     }
 
     /// Run the engine in a blocking loop (for CLI usage)
     pub fn run_blocking(&mut self) -> Result<(), Box<dyn std::error::Error>> {
-        self.start()?;
+        if self.config.verbose {
+            println!(
+                "🎵 CodeBeats started - {} ({})",
+                self.config.keyboard_config.description, self.config.waveform
+            );
+            println!(
+                "🔊 Audio settings: volume={:.1}, filter={:.0}Hz",
+                self.config.volume, self.config.filter_cutoff
+            );
+            println!("💡 Easter egg hint: Try typing 'oppokokoppokosuttenten' for a surprise! 🎉");
+        }
 
-        self.log("Press Ctrl+C to exit");
+        println!("Press Ctrl+C to exit");
 
-        // Main loop
         loop {
-            if !self.process_input() {
-                break;
-            }
+            self.process_input();
             thread::sleep(Duration::from_millis(10));
         }
-
-        self.stop();
-        Ok(())
-    }
-
-    /// Update the engine configuration
-    pub fn update_config(
-        &mut self,
-        new_config: CodeBeatsConfig,
-    ) -> Result<(), Box<dyn std::error::Error>> {
-        // Update audio state with new settings
-        if let Ok(mut state) = self.audio_state.lock() {
-            state.set_waveform(new_config.waveform.clone());
-            state.set_volume(new_config.volume);
-        }
-
-        self.config = new_config;
-        Ok(())
-    }
-
-    /// Get current configuration
-    pub fn get_config(&self) -> &CodeBeatsConfig {
-        &self.config
-    }
-
-    /// Load keyboard configuration from file
-    pub fn load_keyboard_config(
-        path: &str,
-    ) -> Result<keyboard_config::KeyboardConfig, Box<dyn std::error::Error>> {
-        keyboard_config::KeyboardConfig::load_from_file(path).map_err(|e| e.into())
-    }
-
-    /// Get available language configurations
-    pub fn discover_language_configs() -> Vec<String> {
-        let mut configs = Vec::new();
-
-        let mut possible_dirs = vec!["language_configs".to_string()];
-
-        // For macOS app bundles, add executable-relative paths
-        if cfg!(target_os = "macos") {
-            if let Ok(exe_path) = std::env::current_exe() {
-                if let Some(exe_dir) = exe_path.parent() {
-                    // Contents/MacOS/ -> Contents/Resources/language_configs
-                    if let Some(contents_dir) = exe_dir.parent() {
-                        let resources_config =
-                            contents_dir.join("Resources").join("language_configs");
-                        if let Some(path_str) = resources_config.to_str() {
-                            possible_dirs.insert(0, path_str.to_string());
-                        }
-                    }
-                }
-            }
-        }
-
-        // Add more fallback paths
-        possible_dirs.push("Contents/Resources/language_configs".to_string());
-        possible_dirs.push("../Resources/language_configs".to_string());
-
-        for dir in possible_dirs {
-            if let Ok(entries) = std::fs::read_dir(&dir) {
-                for entry in entries.flatten() {
-                    if let Some(path) = entry.path().to_str() {
-                        if path.ends_with(".json") {
-                            if let Some(name) = entry.path().file_stem() {
-                                if let Some(name_str) = name.to_str() {
-                                    if !configs.contains(&name_str.to_string()) {
-                                        configs.push(name_str.to_string());
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                break; // Use first directory that exists
-            }
-        }
-
-        configs.sort();
-        configs
     }
 }
 

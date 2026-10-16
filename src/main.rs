@@ -19,7 +19,7 @@
 //! along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 use clap::{Parser, Subcommand};
-use codebeats::{CodeBeatsConfig, CodeBeatsEngine, Waveform, embedded_configs};
+use codebeats::{CodeBeatsConfig, CodeBeatsEngine, Waveform, embedded_configs, waveforms};
 
 #[derive(Parser)]
 #[command(
@@ -78,18 +78,7 @@ fn list_waveforms() {
     println!("Available waveforms:");
     println!();
 
-    let waveforms = vec![
-        ("natural", "Piano-like with harmonics"),
-        ("electronic", "Clean sine wave"),
-        ("cyberpunk", "Blade Runner 2049 style analog synthesizer"),
-        ("saw", "Bright sawtooth wave for electronic music"),
-        ("square", "Retro 8-bit square wave"),
-        ("triangle", "Smooth triangular wave"),
-        ("fart", "Realistic fart sound synthesis"),
-        ("bass", "Deep bass with rich low frequencies"),
-    ];
-
-    for (name, description) in &waveforms {
+    for (name, description) in waveforms::get_all_waveforms() {
         println!("  {:<12} - {}", name, description);
     }
     println!();

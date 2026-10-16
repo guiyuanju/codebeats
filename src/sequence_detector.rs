@@ -122,38 +122,11 @@ impl SequenceDetector {
 
         true
     }
-
-    /// Get the current input history as a string (for debugging)
-    #[allow(dead_code)]
-    pub fn get_history_string(&self) -> String {
-        self.input_history.iter().collect()
-    }
-
-    /// Get the target sequence as a string (for debugging)
-    #[allow(dead_code)]
-    pub fn get_target_string(&self) -> String {
-        self.target_sequence.iter().collect()
-    }
-
-    /// Reset the detector state
-    #[allow(dead_code)]
-    pub fn reset(&mut self) {
-        self.input_history.clear();
-        self.recently_triggered = false;
-        self.reset_counter = 0;
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_sequence_detector_creation() {
-        let detector = SequenceDetector::new();
-        assert_eq!(detector.get_target_string(), "oppokokoppokosuttenten");
-        assert_eq!(detector.get_history_string(), "");
-    }
 
     #[test]
     fn test_keycode_to_char() {
