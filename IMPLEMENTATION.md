@@ -1,208 +1,62 @@
 # Implementation Details
 
-CodeBeats is a real-time audio synthesis application that converts keyboard input into musical notes.
+CodeBeats is a CLI that reads global keyboard state and synthesizes a note for each key press in real time.
 
 ## Architecture
 
-### Core Components
-- **AudioState** - Main synthesis engine with ADSR envelopes and polyphonic note management
-- **KeyboardConfig** - JSON-based key-to-note mapping with language-specific musical scales
-- **Waveforms** - 25+ waveform types with unique sonic characteristics and ADSR parameters
-- **GUI Module** - Cross-platform graphical interface using egui/eframe with real-time log display
+`main.rs` (clap CLI) → `CodeBeatsEngine` (`lib.rs`) → `AudioState` (`audio_engine.rs`) → cpal output stream.
 
-### Audio System
-- **Sample Rate**: 44.1kHz direct CPAL stream output
-- **ADSR Envelopes**: Attack/Decay/Sustain/Release with waveform-specific parameters
-- **Polyphonic**: Multiple simultaneous notes with independent envelopes
-- **Rate Limiting**: Volume reduction (0.7^n) for rapid successive keypresses
-- **Audio Samples**: Real WAV file playback for fart waveform with automatic sample rate conversion
+| Module | Role |
+|---|---|
+| `lib.rs` | Engine: opens the audio stream, polls the keyboard, turns key presses into notes |
+| `audio_engine.rs` | `AudioState`: active notes, ADSR envelopes, rate limiter, sample playback, mixing |
+| `waveforms.rs` | `Waveform` enum: per-waveform sample generation and ADSR parameters |
+| `keyboard_mapping.rs` | Physical key → `VirtualKeycode` (handles Shift), note name → frequency |
+| `keyboard_config.rs` | JSON config format |
+| `embedded_configs.rs` | All configs and the WAV effect, compiled in with `include_str!` / `include_bytes!` |
+| `audio_samples.rs` | WAV decoding and playback |
+| `sequence_detector.rs` | Easter egg sequence detection |
 
-## GUI Features
+## Input
 
-### Design Philosophy
-The GUI launches CLI processes rather than reimplementing the audio engine. This ensures:
-- Consistent behavior between GUI and CLI
-- Simplified maintenance
-- Single audio codebase
+- `device_query` has no key events, so the engine polls `get_keys()` every 10 ms and diffs against the previous set to find presses and releases.
+- `KeyboardStateTracker` maps a physical key to a `VirtualKeycode`: `Physical(Keycode)` looked up as `format!("{:?}", keycode)` (e.g. `"R"`, `"Key1"`), or `Shifted(name)` when Shift is held on a digit/symbol (e.g. `"Exclamation"`, `"LeftBrace"`). The virtual key chosen on press is remembered so the release stops the same note.
 
-### Technical Implementation
-- **Framework**: egui 0.24 for immediate mode GUI
-- **Process Management**: Spawns CLI with stdout/stderr capture
-- **Log Display**: Multi-threaded output capture with Arc<Mutex<Vec<String>>>
-- **Dynamic Configuration Loading**: Runtime CLI integration for options discovery
-- **Cross-platform**: Native window management via eframe
+## Audio
 
-### Dynamic Options Loading
-- **Waveforms**: GUI calls `cargo run --bin codebeats list-waveforms` to get all available waveforms
-- **Language Configs**: GUI calls `cargo run --bin codebeats list-configs` to discover configuration files  
-- **CLI Output Parsing**: Parses CLI output format "  name - description" for dropdown population
-- **Fallback Strategy**: Uses hardcoded options if CLI calls fail
-- **Refresh Functionality**: 🔄 Refresh button allows manual reload without restart
-- **Capitalization**: Automatically capitalizes first letter of config names for display
+- The audio callback and the input loop share `AudioState` through `Arc<Mutex<_>>`.
+- One sample is generated per frame and written to every channel; time advances by `1 / sample_rate` per frame.
+- Each note has an ADSR envelope from `Waveform::adsr()`. Notes are keyed by virtual key name; releasing the key starts the release phase, and the note is removed when the envelope reaches 0.
+- **Rate limiting:** each press of the same key within 500 ms multiplies its volume by 0.7.
+- **Hold decay:** a held note fades in steps (1.0 → 0.1 over 5 s), interpolated slowly to avoid clicks.
+- **Mixing:** all notes and sample playbacks are summed, then soft-clipped with `tanh`.
 
-### Platform-Specific Features
-- **macOS**: Native .app bundle creation with Info.plist (no terminal windows)
-- **Windows**: `#![windows_subsystem = "windows"]` attribute to hide console (native builds only)
-- **Linux**: Standard executable with shell script launcher
+## Configuration
 
-## Configuration System
-
-### JSON Structure
 ```json
 {
   "version": "2.0",
   "description": "Language description",
-  "waveform": "natural",
+  "waveform": "electronic",
   "mappings": {
-    "KeyName": {
-      "note": "C4",
-      "volume": 0.8,
-      "description": "Key mapping description"
-    }
+    "KeyName": { "note": "C4", "volume": 0.3, "description": "Why this key gets this note" }
   }
 }
 ```
 
-### Waveform System
+- Notes use a single-digit octave with `#` or `b` (`C4`, `F#5`, `Bb3`); a test checks every embedded config's notes parse.
+- Waveform priority: `--waveform` > config `waveform` > `electronic`.
+- A new config file must be registered in `embedded_configs.rs`. The name `general` maps to `general_programming_language.json` and is the default.
+- Musical choices per language (scales, frequency limits) are in `language_configs/DESIGN_CHOICES.md`.
 
-### Synthesis Engine
-CodeBeats features 8 carefully selected waveforms, each implementing unique audio generation algorithms:
+## Fart Sample
 
-- **Natural**: Piano with harmonics and subtle vibrato modulation for organic piano sound
-- **Electronic**: Pure sine wave generation for clean, precise tones  
-- **Cyberpunk**: Multi-oscillator analog synthesis with LFO modulation, detuning, and analog-style soft clipping
-- **Saw**: Classic sawtooth wave with bright harmonic content for electronic music
-- **Square**: Retro 8-bit style square wave with sharp transitions
-- **Triangle**: Smooth triangular wave for mellow electronic sounds
-- **Fart**: Realistic fart synthesis with low-frequency emphasis (40-150Hz), body resonance simulation, formant filtering, and gentle turbulence
-- **Bass**: Deep bass with sub-harmonic emphasis, rich harmonic series, and analog-style saturation for powerful low-end
+- `effects/fart-quick-short.wav` is embedded and decoded once (any sample rate, stereo is mixed to mono).
+- Playback position is `elapsed seconds × the file's sample rate`, with linear interpolation, so speed is independent of the device rate.
+- With the `fart` waveform each key press plays the sample; if it failed to load, the synthesized `fart` waveform is used instead.
 
-### ADSR Envelope System
-Waveform-specific envelope parameters optimized for each sound character:
-- **Natural/Bass**: Organic attack/release with slightly slower decay for depth
-- **Electronic/Triangle**: Clean electronic envelopes with precise timing
-- **Saw/Square**: Sharp attack for electronic percussion and bright sounds
-- **Cyberpunk**: Analog-style envelopes with longer sustain for warm synthesis
-- **Fart**: Quick attack with natural sustain and organic release timing
+## Easter Egg
 
-## Language Configuration System
-
-### Programming Languages (16 configurations)
-Each programming language uses a musically appropriate scale and maps keys based on keyword frequency:
-
-- **C** (E major, guitar waveform): Performance-focused with class/struct emphasis
-- **C++** (E major, guitar waveform): Template and performance-oriented mappings
-- **C#** (D major, FM waveform): .NET-focused with LINQ and async/await prominence
-- **TypeScript** (A major, Moog waveform): Type-focused with interface and generic emphasis
-- **Swift** (G major, bell waveform): iOS/macOS development with protocol orientation
-- **PHP** (C major, organ waveform): Web development focus with $ variable prefix emphasis
-- **Ruby** (F# major, pluck waveform): Elegant syntax with symbol and block parameter focus
-- **Kotlin** (Ab major, ambient waveform): JVM/Android focus with nullable types
-- **Python** (F major, natural waveform): Readable syntax with def/class/import emphasis
-- **Rust** (Original configuration): Memory safety and performance focus
-- **JavaScript** (Original configuration): Web development and async programming
-- **Java** (Original configuration): Enterprise and object-oriented programming
-- **Go** (Original configuration): Concurrency and simplicity focus
-- **Clojure** (Original configuration): Functional programming with Lisp syntax
-- **Haskell** (Original configuration): Pure functional programming
-- **Scheme** (Original configuration): Minimalist Lisp dialect
-- **Emacs Lisp** (Original configuration): Emacs extension programming
-- **General Programming** (Original configuration): Universal programming patterns
-
-### Human Languages (6 configurations)
-Letter frequency-based musical mappings with distinctive waveforms:
-
-- **English** (Original configuration): Standard QWERTY optimization
-- **Chinese** (Original configuration): Character-based input patterns
-- **Japanese** (Original configuration): Hiragana/Katakana/Kanji patterns
-- **Spanish** (B major, choir waveform): Romance language vowel emphasis with ñ character
-- **French** (Db major, saxophone waveform): French phonetics with accent grave support
-- **German** (Bb major, theremin waveform): Germanic language patterns with umlaut characters
-
-### Musical Scale Selection
-Each language uses a carefully chosen musical scale:
-- Major scales for positive, productive languages (C, D, E, F, G, A, B major)
-- Flat keys (Db, Bb, Ab major) for languages with unique cultural character
-- Sharp keys (F#, C# major) for technical/modern languages
-
-### Key Mapping Strategy
-1. **Frequency Analysis**: Most common letters mapped to fundamental scale degrees
-2. **Keyword Optimization**: Programming keywords mapped to harmonious intervals
-3. **Linguistic Character**: Special characters (ñ, ü, ß) get distinctive note assignments
-4. **Volume Scaling**: More frequent keys have slightly higher volumes for musical balance
-5. **Octave Spreading**: Shift+key combinations mapped to higher octaves for harmonic richness
-
-The system creates natural musical phrases as users type, with each language producing characteristic melodic patterns that reflect the structure and rhythm of the code or text being written.
-      "volume": 0.3,
-      "description": "Key usage description"
-    }
-  }
-}
-```
-
-### Language Configurations
-- **Programming Languages**: 11 configs optimized for keyword frequency and symbols
-- **Human Languages**: 3 configs optimized for letter frequency patterns
-- **Musical Scales**: Each language uses different musical scales and note ranges
-
-## Waveform Implementation
-- **Natural**: Piano with harmonics and vibrato modulation
-- **Electronic**: Pure sine wave for clean tones
-- **Cyberpunk**: Multi-oscillator analog synth with detuning and LFO modulation
-- **Saw**: Bright sawtooth wave with rich harmonic content
-- **Square**: Classic 8-bit square wave
-- **Triangle**: Smooth triangular wave
-- **Fart**: Realistic synthesis with body resonance, formant filtering, and gentle turbulence
-- **Bass**: Deep bass with sub-harmonic emphasis and analog saturation
-
-## Audio File System
-- **Fart Audio Sample**: `effects/fart-quick-short.wav` (optional)
-- **Format**: WAV (any sample rate, mono/stereo supported)
-- **Processing**: Automatic sample rate conversion to 44.1kHz, stereo-to-mono mixing
-- **Fallback**: Synthetic fart generation if file missing (default implementation)
-- **Note**: All other waveforms use pure synthesis algorithms
-
-## Build System
-
-### Build Package Script
-- **Script**: `./build_package` - Single command to build GUI releases for all platforms
-- **Output**: Creates macOS .app bundle, Windows and Linux folders with startup scripts
-- **Cross-Platform**: Attempts to build for macOS, Windows (x86_64-pc-windows-gnu), and Linux (x86_64-unknown-linux-gnu)
-- **Packaging**: Automatically packages each platform with resources and launch scripts
-
-## GUI-CLI Integration
-
-### Dynamic Configuration Discovery
-The GUI automatically discovers available options by calling CLI commands:
-
-```rust
-// Waveform discovery
-let output = std::process::Command::new(cli_exe)
-    .args(&args)
-    .arg("list-waveforms")
-    .output();
-
-// Language config discovery  
-let output = std::process::Command::new(cli_exe)
-    .args(&args)
-    .arg("list-configs")
-    .output();
-```
-
-### CLI Output Parsing
-- **Waveform Format**: `"  natural      - Piano-like with harmonics"`
-- **Config Format**: `"  cpp                            - cpp.json"`
-- **Parser Logic**: Splits on " - " separator, trims whitespace, capitalizes display names
-- **Error Handling**: Falls back to hardcoded lists if CLI calls fail
-
-### Benefits
-- **Always Current**: GUI automatically reflects new configuration files
-- **No Maintenance**: No need to update hardcoded lists when adding configs
-- **Consistency**: GUI and CLI always show the same available options
-- **User Experience**: Refresh button allows real-time updates
-
-## Easter Egg System
-- **Sequence**: `oppokokoppokosuttenten` (Japanese romaji)
-- **Detection**: Real-time sliding window pattern matching
-- **Features**: Anti-spam protection, works in any waveform mode
-- **Implementation**: 50-character circular buffer with 21-character target sequence
+- `SequenceDetector` keeps the last 50 letter keys (other keys are ignored) and fires when they end with `oppokokoppokosuttenten`.
+- After firing it won't fire again until another sequence-length of letters has been typed.
+- It plays the fart sample at volume 0.7 regardless of the current waveform.
