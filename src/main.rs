@@ -181,7 +181,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     // Create and run the engine
-    let mut engine = CodeBeatsEngine::new(config)?;
+    let mut engine = CodeBeatsEngine::new(config).unwrap_or_else(|e| {
+        eprintln!("✗ {}", e);
+        std::process::exit(1);
+    });
 
     if !cli.verbose {
         println!("🎵 CodeBeats started - Press Ctrl+C to exit");

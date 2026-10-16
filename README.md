@@ -29,7 +29,11 @@ Type `oppokokoppokosuttenten` for a special fart sound effect!
 ## Build Requirements
 
 - Rust (edition 2024)
-- macOS: the terminal running CodeBeats needs Accessibility / Input Monitoring permission to read the keyboard
+- **macOS:** the terminal running CodeBeats needs Accessibility permission (System Settings → Privacy & Security → Accessibility); restart the terminal after granting it
+- **Linux:** install `libasound2-dev`, `libx11-dev` and `pkg-config`. Keyboard reading needs an X11 session; it does not work on Wayland-only, SSH or console sessions
+- **Windows:** no extra setup
+
+Only macOS has been tested. If something is missing at startup, CodeBeats prints what went wrong and how to fix it.
 
 ## Usage
 

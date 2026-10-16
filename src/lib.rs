@@ -47,8 +47,9 @@ pub struct CodeBeatsEngine {
 impl CodeBeatsEngine {
     /// Create a new CodeBeats engine with the given configuration
     pub fn new(config: CodeBeatsConfig) -> Result<Self, Box<dyn std::error::Error>> {
+        // Check the keyboard first so the macOS permission prompt appears before audio starts
+        let device_state = DeviceState::checked_new().ok_or_else(keyboard_access_hint)?;
         let (audio_state, stream) = Self::setup_audio(&config)?;
-        let device_state = DeviceState::new();
         let keyboard_tracker = KeyboardStateTracker::new();
         let sequence_detector = sequence_detector::SequenceDetector::new();
 
@@ -67,10 +68,14 @@ impl CodeBeatsEngine {
         config: &CodeBeatsConfig,
     ) -> Result<(SharedAudioState, cpal::Stream), Box<dyn std::error::Error>> {
         let host = cpal::default_host();
-        let device = host
-            .default_output_device()
-            .ok_or("No output device available")?;
-        let device_config = device.default_output_config()?;
+        let device = host.default_output_device().ok_or(
+            "No audio output device found.\n  Check that speakers or headphones are connected and enabled in the system sound settings.",
+        )?;
+        let device_name = device.name().unwrap_or_else(|_| "unknown".to_string());
+        let device_config = device.default_output_config().map_err(|e| {
+            format!("Cannot read the configuration of audio device '{device_name}': {e}")
+        })?;
+        let sample_format = device_config.sample_format();
 
         let sample_rate = device_config.sample_rate().0 as f32;
         let channels = device_config.channels() as usize;
@@ -79,20 +84,34 @@ impl CodeBeatsEngine {
         let audio_state = Arc::new(Mutex::new(audio_state));
         let audio_state_clone = audio_state.clone();
 
-        let stream = device.build_output_stream(
-            &device_config.into(),
-            move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {
-                let mut state = audio_state_clone.lock().unwrap();
-                for frame in data.chunks_mut(channels) {
-                    let sample = state.generate_sample();
-                    frame.fill(sample);
+        let stream = device
+            .build_output_stream(
+                &device_config.into(),
+                move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {
+                    let mut state = audio_state_clone.lock().unwrap();
+                    for frame in data.chunks_mut(channels) {
+                        let sample = state.generate_sample();
+                        frame.fill(sample);
+                    }
+                },
+                |err| {
+                    eprintln!("✗ Audio stream error: {err} (was the output device disconnected?)")
+                },
+                None,
+            )
+            .map_err(|e| {
+                let mut msg = format!("Cannot open audio stream on '{device_name}': {e}");
+                if sample_format != cpal::SampleFormat::F32 {
+                    msg.push_str(&format!(
+                        "\n  The device defaults to {sample_format:?} samples and CodeBeats outputs F32; try another output device, or route audio through PulseAudio/PipeWire on Linux."
+                    ));
                 }
-            },
-            |err| eprintln!("Audio stream error: {}", err),
-            None,
-        )?;
+                msg
+            })?;
 
-        stream.play()?;
+        stream
+            .play()
+            .map_err(|e| format!("Cannot start audio playback on '{device_name}': {e}"))?;
 
         Ok((audio_state, stream))
     }
@@ -205,6 +224,17 @@ impl CodeBeatsEngine {
             self.process_input();
             thread::sleep(Duration::from_millis(10));
         }
+    }
+}
+
+/// Explains why the keyboard can't be read on this platform
+fn keyboard_access_hint() -> String {
+    if cfg!(target_os = "macos") {
+        "Cannot read the keyboard: this terminal has no Accessibility permission.\n  Grant it in System Settings → Privacy & Security → Accessibility, then restart the terminal.".to_string()
+    } else if cfg!(target_os = "linux") {
+        "Cannot read the keyboard: no X11 display found.\n  CodeBeats needs an X11 session with DISPLAY set; Wayland-only, SSH and console sessions are not supported.".to_string()
+    } else {
+        "Cannot read the keyboard on this system.".to_string()
     }
 }
 

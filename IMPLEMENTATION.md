@@ -19,6 +19,7 @@ CodeBeats is a CLI that reads global keyboard state and synthesizes a note for e
 
 ## Input
 
+- `DeviceState::checked_new()` is used instead of `new()`, which panics on macOS without Accessibility permission and on Linux without an X11 display; the engine returns a platform-specific hint instead. The keyboard is checked before audio so the macOS permission prompt comes first.
 - `device_query` has no key events, so the engine polls `get_keys()` every 10 ms and diffs against the previous set to find presses and releases.
 - `KeyboardStateTracker` maps a physical key to a `VirtualKeycode`: `Physical(Keycode)` looked up as `format!("{:?}", keycode)` (e.g. `"R"`, `"Key1"`), or `Shifted(name)` when Shift is held on a digit/symbol (e.g. `"Exclamation"`, `"LeftBrace"`). The virtual key chosen on press is remembered so the release stops the same note.
 
