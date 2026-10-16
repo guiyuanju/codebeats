@@ -19,6 +19,7 @@ use device_query::{DeviceQuery, DeviceState, Keycode};
 use keyboard_mapping::{
     KeyboardStateTracker, VirtualKeycode, get_frequency_and_volume_with_config_virtual,
 };
+use std::fmt;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
@@ -32,6 +33,45 @@ pub struct CodeBeatsConfig {
     pub keyboard_config: keyboard_config::KeyboardConfig,
     pub volume: f32,
     pub verbose: bool,
+}
+
+/// What a key press or release did, for display
+pub enum NoteEvent {
+    Played {
+        key: String,
+        note: String,
+        frequency: f32,
+        volume: f32,
+    },
+    Unmapped {
+        key: String,
+    },
+    Released {
+        key: String,
+        note: String,
+    },
+    EasterEgg,
+}
+
+impl fmt::Display for NoteEvent {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            NoteEvent::Played {
+                key,
+                note,
+                frequency,
+                volume,
+            } => write!(
+                f,
+                "🎵 Key: {key} → {note} ({frequency:.1}Hz, vol: {volume:.2})"
+            ),
+            NoteEvent::Unmapped { key } => write!(f, "⚪ Key: {key} (unmapped)"),
+            NoteEvent::Released { key, note } => write!(f, "🔇 Key: {key} → {note} (released)"),
+            NoteEvent::EasterEgg => {
+                write!(f, "🎉 Easter egg: おっぽこ　こっぽこ　すってんてん! 💨")
+            }
+        }
+    }
 }
 
 /// The main CodeBeats engine
@@ -116,96 +156,93 @@ impl CodeBeatsEngine {
         Ok((audio_state, stream))
     }
 
-    /// Process one iteration of keyboard input
-    fn process_input(&mut self) {
+    /// Poll the keyboard once, play or stop notes for keys that changed
+    pub fn process_input(&mut self) -> Vec<NoteEvent> {
         let current_keys: Vec<Keycode> = self.device_state.get_keys();
-
-        // Get the previous keys for comparison
         let prev_keys = self.keyboard_tracker.get_current_keys();
 
-        // Find newly pressed keys
         let pressed_keys: Vec<Keycode> = current_keys
             .iter()
             .filter(|key| !prev_keys.contains(key))
             .copied()
             .collect();
-
-        // Find newly released keys
         let released_keys: Vec<Keycode> = prev_keys
             .iter()
             .filter(|key| !current_keys.contains(key))
             .copied()
             .collect();
 
-        // Update keyboard state tracker
         self.keyboard_tracker.update(&pressed_keys, &released_keys);
 
-        // Handle pressed keys
+        let mut events = Vec::new();
         for key in pressed_keys {
-            // Check for Easter egg sequence
             if self.sequence_detector.process_input(key) {
-                self.trigger_easter_egg();
+                self.audio_state.lock().unwrap().play_fart_sample(0.7);
+                events.push(NoteEvent::EasterEgg);
             }
 
             if let Some(virtual_key) = self.keyboard_tracker.get_virtual_keycode_for_press(key) {
-                self.handle_key_press(&virtual_key);
+                events.push(self.handle_key_press(&virtual_key));
             }
         }
 
-        // Handle released keys
         for key in released_keys {
             if let Some(virtual_key) = self.keyboard_tracker.get_virtual_keycode_for_release(key) {
-                self.handle_key_release(&virtual_key);
+                events.extend(self.handle_key_release(&virtual_key));
             }
+        }
+
+        events
+    }
+
+    fn handle_key_press(&self, virtual_key: &VirtualKeycode) -> NoteEvent {
+        let key = virtual_key.to_string();
+        match get_frequency_and_volume_with_config_virtual(
+            virtual_key,
+            &self.config.keyboard_config,
+        ) {
+            Some((frequency, volume, note)) => {
+                let volume = self
+                    .audio_state
+                    .lock()
+                    .unwrap()
+                    .start_note_with_id(&key, frequency, volume);
+                NoteEvent::Played {
+                    key,
+                    note,
+                    frequency,
+                    volume,
+                }
+            }
+            None => NoteEvent::Unmapped { key },
         }
     }
 
-    /// Handle a key press event
-    fn handle_key_press(&self, virtual_key: &VirtualKeycode) {
-        let key_id = virtual_key.to_string();
+    fn handle_key_release(&self, virtual_key: &VirtualKeycode) -> Option<NoteEvent> {
+        // Always stop by id: the config may have changed while the key was held
+        let key = virtual_key.to_string();
+        self.audio_state.lock().unwrap().stop_note_with_id(&key);
 
-        if let Some((frequency, volume, note)) =
-            get_frequency_and_volume_with_config_virtual(virtual_key, &self.config.keyboard_config)
-        {
-            let mut state = self.audio_state.lock().unwrap();
-            let actual_volume = state.start_note_with_id(&key_id, frequency, volume);
-
-            if self.config.verbose {
-                println!(
-                    "🎵 Key: {} → {} ({:.1}Hz, vol: {:.2})",
-                    key_id, note, frequency, actual_volume
-                );
-            }
-        } else if self.config.verbose {
-            println!("⚪ Key: {} (unmapped)", key_id);
-        }
+        get_frequency_and_volume_with_config_virtual(virtual_key, &self.config.keyboard_config)
+            .map(|(_, _, note)| NoteEvent::Released { key, note })
     }
 
-    /// Handle a key release event
-    fn handle_key_release(&self, virtual_key: &VirtualKeycode) {
-        if let Some((_, _, note)) =
-            get_frequency_and_volume_with_config_virtual(virtual_key, &self.config.keyboard_config)
-        {
-            let mut state = self.audio_state.lock().unwrap();
-            let key_id = virtual_key.to_string();
-            state.stop_note_with_id(&key_id);
-
-            if self.config.verbose {
-                println!("🔇 Key: {} → {} (released)", key_id, note);
-            }
-        }
+    pub fn config(&self) -> &CodeBeatsConfig {
+        &self.config
     }
 
-    /// Trigger the Easter egg fart sound
-    fn trigger_easter_egg(&self) {
-        if self.config.verbose {
-            println!("🎉 Easter egg triggered: おっぽこ　こっぽこ　すってんてん! 💨");
-        }
+    pub fn set_waveform(&mut self, waveform: waveforms::Waveform) {
+        self.config.waveform = waveform;
+        self.audio_state.lock().unwrap().set_waveform(waveform);
+    }
 
-        let played = self.audio_state.lock().unwrap().play_fart_sample(0.7);
-        if !played && self.config.verbose {
-            println!("⚠️ Fart sample not available for Easter egg");
-        }
+    pub fn set_volume(&mut self, volume: f32) {
+        self.config.volume = volume;
+        self.audio_state.lock().unwrap().set_master_volume(volume);
+    }
+
+    pub fn set_keyboard_config(&mut self, keyboard_config: keyboard_config::KeyboardConfig) {
+        self.config.keyboard_config = keyboard_config;
     }
 
     /// Run the engine in a blocking loop (for CLI usage)
@@ -221,7 +258,11 @@ impl CodeBeatsEngine {
         println!("Press Ctrl+C to exit");
 
         loop {
-            self.process_input();
+            for event in self.process_input() {
+                if self.config.verbose {
+                    println!("{event}");
+                }
+            }
             thread::sleep(Duration::from_millis(10));
         }
     }

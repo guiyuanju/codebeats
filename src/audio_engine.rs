@@ -221,6 +221,16 @@ impl AudioState {
         }
     }
 
+    /// Applies to notes started after the change
+    pub fn set_waveform(&mut self, waveform: Waveform) {
+        self.current_waveform = waveform;
+    }
+
+    /// Applies to notes started after the change
+    pub fn set_master_volume(&mut self, volume: f32) {
+        self.master_volume = volume;
+    }
+
     pub fn stop_note_with_id(&mut self, id: &str) {
         if let Some(note) = self.active_notes_by_id.get_mut(id) {
             note.release();
