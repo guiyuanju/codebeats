@@ -107,7 +107,8 @@ pub fn get_config_description(name: &str) -> Option<String> {
 mod tests {
     use super::*;
     use crate::audio_samples::AudioSample;
-    use crate::keyboard_mapping::get_frequency_from_note;
+    use crate::keyboard_mapping::{SHIFTED_KEYS, get_frequency_from_note};
+    use device_query::Keycode;
 
     #[test]
     fn test_embedded_fart_audio_data() {
@@ -138,19 +139,36 @@ mod tests {
     }
 
     #[test]
-    fn test_all_configs_load_with_valid_notes() {
+    fn test_all_configs_are_valid() {
+        let mut problems = Vec::new();
         for name in get_config_names() {
             let config = load_config(name).unwrap_or_else(|e| panic!("{}: {}", name, e));
             assert!(!config.mappings.is_empty(), "{} has no mappings", name);
             for (key, mapping) in &config.mappings {
-                assert!(
-                    get_frequency_from_note(&mapping.note).is_some(),
-                    "{}: key {} has invalid note {}",
-                    name,
-                    key,
-                    mapping.note
-                );
+                let is_shifted = SHIFTED_KEYS.iter().any(|(_, n)| n == key);
+                if !is_shifted && key.parse::<Keycode>().is_err() {
+                    problems.push(format!("{}: unknown key {}", name, key));
+                }
+                match get_frequency_from_note(&mapping.note) {
+                    None => problems.push(format!(
+                        "{}: {} has invalid note {}",
+                        name, key, mapping.note
+                    )),
+                    // DESIGN_CHOICES.md caps notes at 1000Hz
+                    Some(f) if f > 1000.0 => problems.push(format!(
+                        "{}: {} note {} is above 1000Hz",
+                        name, key, mapping.note
+                    )),
+                    _ => {}
+                }
+                if !(0.0..=1.0).contains(&mapping.volume) {
+                    problems.push(format!(
+                        "{}: {} volume {} out of 0-1",
+                        name, key, mapping.volume
+                    ));
+                }
             }
         }
+        assert!(problems.is_empty(), "\n{}", problems.join("\n"));
     }
 }

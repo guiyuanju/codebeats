@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "description": "Go programming language optimized keyboard mapping - G major pentatonic scale with shifted key harmonies",
+  "description": "Go programming language optimized keyboard mapping - G major scale with shifted key harmonies",
   "waveform": "square",
   "mappings": {
     "G": {
@@ -314,12 +314,12 @@
       "description": "Shift+, - comparison operator (octave up)"
     },
     "Dot": {
-      "note": "F4",
+      "note": "F#4",
       "volume": 0.25,
       "description": "Method calls, field access"
     },
     "GreaterThan": {
-      "note": "F5",
+      "note": "F#5",
       "volume": 0.25,
       "description": "Shift+. - comparison operator (octave up)"
     },
@@ -349,7 +349,7 @@
       "description": "Whitespace - clean Go style"
     },
     "Tab": {
-      "note": "F2",
+      "note": "F#2",
       "volume": 0.1,
       "description": "Go standard indentation"
     },
@@ -394,9 +394,19 @@
       "description": "Modifier - barely audible"
     },
     "RAlt": {
-      "note": "F2",
+      "note": "F#2",
       "volume": 0.05,
       "description": "Modifier - barely audible"
+    },
+    "LOption": {
+      "note": "D2",
+      "volume": 0.05,
+      "description": "Same as LAlt (macOS Option key)"
+    },
+    "ROption": {
+      "note": "F#2",
+      "volume": 0.05,
+      "description": "Same as RAlt (macOS Option key)"
     },
     "Escape": {
       "note": "C2",
@@ -419,7 +429,7 @@
       "description": "Search/find next"
     },
     "F4": {
-      "note": "F5",
+      "note": "F#5",
       "volume": 0.2,
       "description": "Go to definition"
     },
@@ -454,7 +464,7 @@
       "description": "Step over"
     },
     "F11": {
-      "note": "F5",
+      "note": "F#5",
       "volume": 0.2,
       "description": "Step into"
     },

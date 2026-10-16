@@ -44,7 +44,8 @@ CodeBeats is a CLI that reads global keyboard state and synthesizes a note for e
 }
 ```
 
-- Notes use a single-digit octave with `#` or `b` (`C4`, `F#5`, `Bb3`); a test checks every embedded config's notes parse.
+- Notes use a single-digit octave with `#` or `b` (`C4`, `F#5`, `Bb3`). `test_all_configs_are_valid` checks every embedded config: known key names, parseable notes, at most 1000Hz, volume 0–1.
+- Keys are read by physical position, so non-US characters (ñ, ü, ß) can't be mapped separately. macOS reports Option as `LOption`/`ROption`; configs map them the same as `LAlt`/`RAlt`.
 - Waveform priority: `--waveform` > config `waveform` > `electronic`.
 - A new config file must be registered in `embedded_configs.rs`. The name `general` maps to `general_programming_language.json` and is the default.
 - Musical choices per language (scales, frequency limits) are in `language_configs/DESIGN_CHOICES.md`.

@@ -19,7 +19,7 @@
       "description": "block, begin, break - major third"
     },
     "Y": {
-      "note": "E5",
+      "note": "F5",
       "volume": 0.2,
       "description": "yield, symbol access - fourteenth"
     },
@@ -64,7 +64,7 @@
       "description": "constant, create - reuse fifth"
     },
     "S": {
-      "note": "D5",
+      "note": "D#5",
       "volume": 0.2,
       "description": "super, self, string - thirteenth"
     },
@@ -179,7 +179,7 @@
       "description": "Numeric literal - perfect fifth"
     },
     "Dollar": {
-      "note": "C5",
+      "note": "C#5",
       "volume": 0.3,
       "description": "Shift+4 - global variables (octave)"
     },
@@ -189,7 +189,7 @@
       "description": "Numeric literal - major sixth"
     },
     "Percent": {
-      "note": "D5",
+      "note": "D#5",
       "volume": 0.3,
       "description": "Shift+5 - percent notation (octave)"
     },
@@ -398,6 +398,16 @@
       "volume": 0.05,
       "description": "Modifier - barely audible"
     },
+    "LOption": {
+      "note": "C#3",
+      "volume": 0.05,
+      "description": "Same as LAlt (macOS Option key)"
+    },
+    "ROption": {
+      "note": "D#3",
+      "volume": 0.05,
+      "description": "Same as RAlt (macOS Option key)"
+    },
     "Escape": {
       "note": "F#2",
       "volume": 0.1,
@@ -424,17 +434,17 @@
       "description": "Go to definition"
     },
     "F5": {
-      "note": "C5",
+      "note": "C#5",
       "volume": 0.2,
       "description": "Run Ruby script"
     },
     "F6": {
-      "note": "D5",
+      "note": "D#5",
       "volume": 0.2,
       "description": "Interactive Ruby (IRB)"
     },
     "F7": {
-      "note": "E5",
+      "note": "F5",
       "volume": 0.2,
       "description": "Debug step"
     },
@@ -444,12 +454,12 @@
       "description": "Continue debugging"
     },
     "F9": {
-      "note": "G5",
+      "note": "G#5",
       "volume": 0.2,
       "description": "Toggle breakpoint"
     },
     "F10": {
-      "note": "A5",
+      "note": "A#5",
       "volume": 0.2,
       "description": "Step over"
     },
@@ -459,7 +469,7 @@
       "description": "Step into"
     },
     "F12": {
-      "note": "C5",
+      "note": "C#5",
       "volume": 0.2,
       "description": "Ruby gems"
     },

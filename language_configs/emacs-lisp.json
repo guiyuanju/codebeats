@@ -398,6 +398,16 @@
       "volume": 0.05,
       "description": "Modifier - barely audible"
     },
+    "LOption": {
+      "note": "G2",
+      "volume": 0.08,
+      "description": "Same as LAlt (macOS Option key)"
+    },
+    "ROption": {
+      "note": "A2",
+      "volume": 0.05,
+      "description": "Same as RAlt (macOS Option key)"
+    },
     "Escape": {
       "note": "C2",
       "volume": 0.1,

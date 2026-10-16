@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "description": "Programming-optimized keyboard mapping with pentatonic scale and shifted key harmonies",
+  "description": "Programming-optimized keyboard mapping with C major scale and shifted key harmonies",
   "waveform": "electronic",
   "mappings": {
     "A": {
@@ -402,6 +402,16 @@
       "note": "E2",
       "volume": 0.05,
       "description": "Modifier - very quiet"
+    },
+    "LOption": {
+      "note": "E2",
+      "volume": 0.05,
+      "description": "Same as LAlt (macOS Option key)"
+    },
+    "ROption": {
+      "note": "E2",
+      "volume": 0.05,
+      "description": "Same as RAlt (macOS Option key)"
     },
     "CapsLock": {
       "note": "F2",

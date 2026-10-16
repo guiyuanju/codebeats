@@ -49,6 +49,31 @@ pub fn get_frequency_from_note(note: &str) -> Option<f32> {
     Some(frequency)
 }
 
+/// Config key names for Shift+key symbols; letters and other keys keep their physical name
+pub const SHIFTED_KEYS: &[(Keycode, &str)] = &[
+    (Keycode::Key1, "Exclamation"),
+    (Keycode::Key2, "At"),
+    (Keycode::Key3, "Hash"),
+    (Keycode::Key4, "Dollar"),
+    (Keycode::Key5, "Percent"),
+    (Keycode::Key6, "Caret"),
+    (Keycode::Key7, "Ampersand"),
+    (Keycode::Key8, "Asterisk"),
+    (Keycode::Key9, "LeftParen"),
+    (Keycode::Key0, "RightParen"),
+    (Keycode::Minus, "Underscore"),
+    (Keycode::Equal, "Plus"),
+    (Keycode::LeftBracket, "LeftBrace"),
+    (Keycode::RightBracket, "RightBrace"),
+    (Keycode::BackSlash, "Pipe"),
+    (Keycode::Semicolon, "Colon"),
+    (Keycode::Apostrophe, "DoubleQuote"),
+    (Keycode::Comma, "LessThan"),
+    (Keycode::Dot, "GreaterThan"),
+    (Keycode::Slash, "Question"),
+    (Keycode::Grave, "Tilde"),
+];
+
 /// Keyboard state tracker for handling shifted characters
 pub struct KeyboardStateTracker {
     shift_pressed: bool,
@@ -95,40 +120,11 @@ impl KeyboardStateTracker {
         &mut self,
         physical_key: Keycode,
     ) -> Option<VirtualKeycode> {
-        // Check if shift is currently pressed (including keys pressed in this frame)
-        let shift_currently_pressed = self.shift_pressed;
-
-        let virtual_key = if !shift_currently_pressed {
-            VirtualKeycode::Physical(physical_key)
-        } else {
-            // Map shifted characters
-            match physical_key {
-                Keycode::Key1 => VirtualKeycode::Shifted("Exclamation"),
-                Keycode::Key2 => VirtualKeycode::Shifted("At"),
-                Keycode::Key3 => VirtualKeycode::Shifted("Hash"),
-                Keycode::Key4 => VirtualKeycode::Shifted("Dollar"),
-                Keycode::Key5 => VirtualKeycode::Shifted("Percent"),
-                Keycode::Key6 => VirtualKeycode::Shifted("Caret"),
-                Keycode::Key7 => VirtualKeycode::Shifted("Ampersand"),
-                Keycode::Key8 => VirtualKeycode::Shifted("Asterisk"),
-                Keycode::Key9 => VirtualKeycode::Shifted("LeftParen"),
-                Keycode::Key0 => VirtualKeycode::Shifted("RightParen"),
-                Keycode::Minus => VirtualKeycode::Shifted("Underscore"),
-                Keycode::Equal => VirtualKeycode::Shifted("Plus"),
-                Keycode::LeftBracket => VirtualKeycode::Shifted("LeftBrace"),
-                Keycode::RightBracket => VirtualKeycode::Shifted("RightBrace"),
-                Keycode::BackSlash => VirtualKeycode::Shifted("Pipe"),
-                Keycode::Semicolon => VirtualKeycode::Shifted("Colon"),
-                Keycode::Apostrophe => VirtualKeycode::Shifted("DoubleQuote"),
-                Keycode::Comma => VirtualKeycode::Shifted("LessThan"),
-                Keycode::Dot => VirtualKeycode::Shifted("GreaterThan"),
-                Keycode::Slash => VirtualKeycode::Shifted("Question"),
-                Keycode::Grave => VirtualKeycode::Shifted("Tilde"),
-                // Don't shift modifier keys themselves
-                Keycode::LShift | Keycode::RShift => VirtualKeycode::Physical(physical_key),
-                // Regular letters get capitalized when shift is pressed, but we treat them the same
-                _ => VirtualKeycode::Physical(physical_key),
-            }
+        // shift_pressed already includes Shift keys pressed in this frame
+        let shifted = SHIFTED_KEYS.iter().find(|(key, _)| *key == physical_key);
+        let virtual_key = match shifted {
+            Some((_, name)) if self.shift_pressed => VirtualKeycode::Shifted(name),
+            _ => VirtualKeycode::Physical(physical_key),
         };
 
         // Remember which virtual keycode was used for this physical key

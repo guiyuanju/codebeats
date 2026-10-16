@@ -11,7 +11,7 @@ cargo build
 cargo run -- --language rust --waveform cyberpunk --volume 0.7 --verbose
 cargo run -- list-configs        # also: list-waveforms, version
 cargo test                       # unit tests live in-module (#[cfg(test)])
-cargo test test_all_configs      # single test by name
+cargo test test_all_configs_are_valid   # single test by name
 cargo fmt --check && cargo clippy
 ```
 
@@ -25,6 +25,7 @@ cargo fmt --check && cargo clippy
 ## Pitfalls
 
 - Configs are compiled in: a new `language_configs/*.json` does nothing until it's registered in `embedded_configs.rs`.
-- Config keys must match `VirtualKeycode` strings: `format!("{:?}", Keycode)` (`"R"`, `"Key1"`) or the Shift names in `keyboard_mapping.rs` (`"Exclamation"`, `"LeftBrace"`). A mismatched key or unparseable note (e.g. `E#5`) is silently unmapped; `test_all_configs_load_with_valid_notes` catches bad notes, not bad key names.
+- Config keys must match `VirtualKeycode` strings: `format!("{:?}", Keycode)` (`"R"`, `"Key1"`) or `SHIFTED_KEYS` in `keyboard_mapping.rs` (`"Exclamation"`, `"LeftBrace"`). Mismatches are silently unmapped at runtime; `test_all_configs_are_valid` catches bad key names, unparseable notes (e.g. `E#5`), notes above 1000Hz and volumes outside 0–1.
+- Keys are reported by physical position, and macOS reports Option as `LOption`/`ROption` (configs mirror them from `LAlt`/`RAlt`).
 - Adding a waveform touches the enum, `generate_sample`, `adsr`, `FromStr`, `Display` and `get_all_waveforms` in `waveforms.rs`.
 - The cpal callback must write one generated sample per frame (`chunks_mut(channels)`), not per sample, or pitch and timing double on stereo devices.

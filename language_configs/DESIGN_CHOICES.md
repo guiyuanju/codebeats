@@ -44,7 +44,7 @@ Each language uses carefully chosen musical scales that reflect its character:
 #### Human Languages
 1. **Letter Frequency**: Most common letters get fundamental scale degrees
 2. **Phonetic Patterns**: Vowels typically get strong harmonic positions
-3. **Cultural Adaptation**: Special characters (ñ, ü, ß) get distinctive notes
+3. **Cultural Adaptation**: Keys are read by physical position, so characters like ñ, ü, ß share the note of the US key they sit on and cannot be mapped separately
 4. **Input Method Optimization**: Optimized for respective input methods (QWERTY, Pinyin, etc.)
 
 ### 4. Waveform Pairing

@@ -398,6 +398,16 @@
       "volume": 0.05,
       "description": "Right Alt - accents (AltGr)"
     },
+    "LOption": {
+      "note": "Ab2",
+      "volume": 0.05,
+      "description": "Same as LAlt (macOS Option key)"
+    },
+    "ROption": {
+      "note": "Bb2",
+      "volume": 0.05,
+      "description": "Same as RAlt (macOS Option key)"
+    },
     "Escape": {
       "note": "Db2",
       "volume": 0.1,

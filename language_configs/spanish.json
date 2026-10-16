@@ -44,12 +44,12 @@
       "description": "de, desde, donde - octave"
     },
     "T": {
-      "note": "C5",
+      "note": "C#5",
       "volume": 0.18,
       "description": "te, tu, también - ninth"
     },
     "I": {
-      "note": "D5",
+      "note": "D#5",
       "volume": 0.17,
       "description": "si, mi, aquí - tenth"
     },
@@ -59,17 +59,17 @@
       "description": "con, como, cuando - eleventh"
     },
     "U": {
-      "note": "F5",
+      "note": "F#5",
       "volume": 0.15,
       "description": "un, su, tu - twelfth"
     },
     "M": {
-      "note": "G5",
+      "note": "G#5",
       "volume": 0.15,
       "description": "me, mi, más - thirteenth"
     },
     "P": {
-      "note": "A5",
+      "note": "A#5",
       "volume": 0.14,
       "description": "por, para, pero - fourteenth"
     },
@@ -118,11 +118,6 @@
       "volume": 0.1,
       "description": "zapato, zona - reuse second"
     },
-    "Ñ": {
-      "note": "D#5",
-      "volume": 0.15,
-      "description": "niño, español - distinctive Spanish sound"
-    },
     "K": {
       "note": "E5",
       "volume": 0.08,
@@ -154,7 +149,7 @@
       "description": "Numeric - major second"
     },
     "Exclamation": {
-      "note": "C5",
+      "note": "C#5",
       "volume": 0.35,
       "description": "Shift+1 - ¡exclamación! (emphasized)"
     },
@@ -164,7 +159,7 @@
       "description": "Numeric - major third"
     },
     "At": {
-      "note": "D5",
+      "note": "D#5",
       "volume": 0.3,
       "description": "Shift+2 - @ symbol (octave)"
     },
@@ -184,7 +179,7 @@
       "description": "Numeric - perfect fifth"
     },
     "Dollar": {
-      "note": "F5",
+      "note": "F#5",
       "volume": 0.3,
       "description": "Shift+4 - $ symbol (octave)"
     },
@@ -194,7 +189,7 @@
       "description": "Numeric - major sixth"
     },
     "Percent": {
-      "note": "G5",
+      "note": "G#5",
       "volume": 0.3,
       "description": "Shift+5 - % symbol (octave)"
     },
@@ -219,22 +214,22 @@
       "description": "Shift+7 - & symbol"
     },
     "Key8": {
-      "note": "C5",
+      "note": "C#5",
       "volume": 0.25,
       "description": "Numeric - ninth"
     },
     "Asterisk": {
-      "note": "C5",
+      "note": "C#5",
       "volume": 0.3,
       "description": "Shift+8 - * symbol"
     },
     "Key9": {
-      "note": "D5",
+      "note": "D#5",
       "volume": 0.25,
       "description": "Numeric - tenth"
     },
     "LeftParen": {
-      "note": "D5",
+      "note": "D#5",
       "volume": 0.3,
       "description": "Shift+9 - ( symbol"
     },
@@ -334,7 +329,7 @@
       "description": "' apostrophe - contractions"
     },
     "DoubleQuote": {
-      "note": "D5",
+      "note": "D#5",
       "volume": 0.25,
       "description": "Shift+' - \" quotes"
     },
@@ -403,6 +398,16 @@
       "volume": 0.05,
       "description": "Right Alt - accents (AltGr)"
     },
+    "LOption": {
+      "note": "F#3",
+      "volume": 0.05,
+      "description": "Same as LAlt (macOS Option key)"
+    },
+    "ROption": {
+      "note": "G#3",
+      "volume": 0.05,
+      "description": "Same as RAlt (macOS Option key)"
+    },
     "Escape": {
       "note": "B2",
       "volume": 0.1,
@@ -414,12 +419,12 @@
       "description": "F1 - help"
     },
     "F2": {
-      "note": "C5",
+      "note": "C#5",
       "volume": 0.2,
       "description": "F2 - rename"
     },
     "F3": {
-      "note": "D5",
+      "note": "D#5",
       "volume": 0.2,
       "description": "F3 - search"
     },
@@ -429,17 +434,17 @@
       "description": "F4 - address bar"
     },
     "F5": {
-      "note": "F5",
+      "note": "F#5",
       "volume": 0.2,
       "description": "F5 - refresh"
     },
     "F6": {
-      "note": "G5",
+      "note": "G#5",
       "volume": 0.2,
       "description": "F6 - navigate"
     },
     "F7": {
-      "note": "A5",
+      "note": "A#5",
       "volume": 0.2,
       "description": "F7 - spell check"
     },
@@ -449,12 +454,12 @@
       "description": "F8 - selection mode"
     },
     "F9": {
-      "note": "C5",
+      "note": "C#5",
       "volume": 0.2,
       "description": "F9 - send/receive"
     },
     "F10": {
-      "note": "D5",
+      "note": "D#5",
       "volume": 0.2,
       "description": "F10 - menu activation"
     },
@@ -464,7 +469,7 @@
       "description": "F11 - full screen"
     },
     "F12": {
-      "note": "F5",
+      "note": "F#5",
       "volume": 0.2,
       "description": "F12 - save as"
     },

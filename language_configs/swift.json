@@ -398,6 +398,16 @@
       "volume": 0.05,
       "description": "Modifier - barely audible"
     },
+    "LOption": {
+      "note": "D3",
+      "volume": 0.05,
+      "description": "Same as LAlt (macOS Option key)"
+    },
+    "ROption": {
+      "note": "E3",
+      "volume": 0.05,
+      "description": "Same as RAlt (macOS Option key)"
+    },
     "Escape": {
       "note": "G2",
       "volume": 0.1,
@@ -434,7 +444,7 @@
       "description": "Build project"
     },
     "F7": {
-      "note": "F5",
+      "note": "F#5",
       "volume": 0.2,
       "description": "Debug step"
     },

@@ -393,6 +393,16 @@
       "volume": 0.05,
       "description": "Modifier"
     },
+    "LOption": {
+      "note": "D2",
+      "volume": 0.05,
+      "description": "Same as LAlt (macOS Option key)"
+    },
+    "ROption": {
+      "note": "F2",
+      "volume": 0.05,
+      "description": "Same as RAlt (macOS Option key)"
+    },
     "Escape": {
       "note": "C2",
       "volume": 0.1,

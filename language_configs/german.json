@@ -118,26 +118,6 @@
       "volume": 0.1,
       "description": "ja, Jahr, jetzt - reuse second"
     },
-    "Ä": {
-      "note": "D5",
-      "volume": 0.15,
-      "description": "Umlaut ä - distinctive German sound"
-    },
-    "Ö": {
-      "note": "Eb5",
-      "volume": 0.12,
-      "description": "Umlaut ö - distinctive German sound"
-    },
-    "Ü": {
-      "note": "F5",
-      "volume": 0.12,
-      "description": "Umlaut ü - distinctive German sound"
-    },
-    "ß": {
-      "note": "G5",
-      "volume": 0.15,
-      "description": "Eszett (sharp s) - distinctive German character"
-    },
     "Q": {
       "note": "A5",
       "volume": 0.08,
@@ -417,6 +397,16 @@
       "note": "G3",
       "volume": 0.05,
       "description": "Alt Gr - special characters"
+    },
+    "LOption": {
+      "note": "F3",
+      "volume": 0.05,
+      "description": "Same as LAlt (macOS Option key)"
+    },
+    "ROption": {
+      "note": "G3",
+      "volume": 0.05,
+      "description": "Same as RAlt (macOS Option key)"
     },
     "Escape": {
       "note": "Bb2",
