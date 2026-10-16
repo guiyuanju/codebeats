@@ -8,8 +8,8 @@ CodeBeats turns keystrokes into notes: it polls global keyboard state and synthe
 
 ```bash
 cargo build
-cargo run -- --language rust --waveform cyberpunk --volume 0.7 --verbose
-cargo run -- tui -l rust         # terminal UI
+cargo run -- --language rust --waveform cyberpunk --volume 0.7   # TUI
+cargo run -- --plain --verbose   # no TUI, print each key
 cargo run -- list-configs        # also: list-waveforms, version
 cargo test                       # unit tests live in-module (#[cfg(test)])
 cargo test test_all_configs_are_valid   # single test by name

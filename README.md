@@ -5,12 +5,13 @@ Turn your typing into music: every key you press plays a note.
 ## Quick Start
 
 ```bash
-cargo run                                    # default config
-cargo run -- --language rust --waveform saw  # pick a language and sound
-cargo run -- tui                             # change settings while playing
+cargo run                                    # opens the TUI
+cargo run -- --language rust --waveform saw  # start with a language and sound
 ```
 
-Press Ctrl+C to stop. In the TUI, ↑↓ picks a setting, ←→ changes it, `q` quits; it also shows each key and its note.
+The TUI shows a live oscilloscope and lights up the piano keys you play. ←→ picks a setting, ↑↓ changes it, `q` quits. Keep typing in any app — every key plays.
+
+Use `--plain` for a plain terminal mode without the TUI (Ctrl+C to stop).
 
 ## Options
 
@@ -19,7 +20,8 @@ Press Ctrl+C to stop. In the TUI, ↑↓ picks a setting, ←→ changes it, `q`
 | `-l, --language` | `general` | Key-to-note mapping, tuned for a language |
 | `-w, --waveform` | from config | Sound of the notes |
 | `-v, --volume` | `1.0` | Volume, 0.0–1.0 |
-| `--verbose` | off | Print each key and its note |
+| `--plain` | off | No TUI; also used automatically when output isn't a terminal |
+| `--verbose` | off | Print each key and its note (implies `--plain`) |
 
 Run `cargo run -- list-configs` or `cargo run -- list-waveforms` to see the choices.
 

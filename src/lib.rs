@@ -227,6 +227,10 @@ impl CodeBeatsEngine {
             .map(|(_, _, note)| NoteEvent::Released { key, note })
     }
 
+    pub fn visuals(&self) -> audio_engine::Visuals {
+        self.audio_state.lock().unwrap().visuals()
+    }
+
     pub fn config(&self) -> &CodeBeatsConfig {
         &self.config
     }

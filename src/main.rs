@@ -22,6 +22,7 @@ mod tui;
 
 use clap::{Parser, Subcommand};
 use codebeats::{CodeBeatsConfig, CodeBeatsEngine, Waveform, embedded_configs, waveforms};
+use std::io::IsTerminal;
 
 #[derive(Parser)]
 #[command(
@@ -34,20 +35,24 @@ struct Cli {
     command: Option<Commands>,
 
     /// Language configuration to use
-    #[arg(global = true, short, long, default_value = "general")]
+    #[arg(short, long, default_value = "general")]
     language: String,
 
     /// Waveform type to use
-    #[arg(global = true, short, long)]
+    #[arg(short, long)]
     waveform: Option<String>,
 
     /// Master volume (0.0-1.0)
-    #[arg(global = true, short = 'v', long = "volume", default_value = "1.0")]
+    #[arg(short = 'v', long = "volume", default_value = "1.0")]
     volume: f32,
 
-    /// Enable verbose logging
-    #[arg(global = true, long)]
+    /// Print each key and its note (implies --plain)
+    #[arg(long)]
     verbose: bool,
+
+    /// Print to the terminal instead of opening the TUI
+    #[arg(long)]
+    plain: bool,
 }
 
 #[derive(Subcommand)]
@@ -58,8 +63,6 @@ enum Commands {
     ListWaveforms,
     /// Show version information
     Version,
-    /// Interactive terminal UI for changing settings while playing
-    Tui,
 }
 
 fn list_configs() {
@@ -112,7 +115,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             show_version();
             return Ok(());
         }
-        Some(Commands::Tui) | None => {}
+        None => {}
     }
 
     // Validate and clamp volume
@@ -188,13 +191,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::process::exit(1);
     });
 
-    if matches!(cli.command, Some(Commands::Tui)) {
+    if !cli.plain && !cli.verbose && std::io::stdout().is_terminal() {
         tui::run(engine, &cli.language)?;
         return Ok(());
-    }
-
-    if !cli.verbose {
-        println!("🎵 CodeBeats started - Press Ctrl+C to exit");
     }
 
     engine.run_blocking()?;

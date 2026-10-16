@@ -67,6 +67,8 @@ pub struct NoteState {
     pub hold_time: f32,
     pub current_hold_volume: f32,
     pub target_hold_volume: f32,
+    /// Envelope value of the last generated sample, for display
+    pub level: f32,
 }
 
 impl NoteState {
@@ -82,6 +84,7 @@ impl NoteState {
             hold_time: 0.0,
             current_hold_volume: 1.0,
             target_hold_volume: 1.0,
+            level: 0.0,
         }
     }
 
@@ -189,6 +192,17 @@ impl NoteState {
     }
 }
 
+/// Number of recent output samples kept for the oscilloscope
+pub const SCOPE_LEN: usize = 4096;
+
+/// What is sounding right now, for display
+pub struct Visuals {
+    /// Recent output samples, oldest first
+    pub scope: Vec<f32>,
+    /// (frequency, envelope level) of each sounding note
+    pub notes: Vec<(f32, f32)>,
+}
+
 pub struct AudioState {
     pub active_notes_by_id: HashMap<String, NoteState>,
     sample_rate: f32,
@@ -199,6 +213,8 @@ pub struct AudioState {
     fart_sample: Option<Arc<AudioSample>>,
     active_sample_playbacks: Vec<SamplePlayback>,
     global_time: f32,
+    scope: Vec<f32>,
+    scope_pos: usize,
 }
 
 impl AudioState {
@@ -218,6 +234,8 @@ impl AudioState {
             fart_sample,
             active_sample_playbacks: Vec::new(),
             global_time: 0.0,
+            scope: vec![0.0; SCOPE_LEN],
+            scope_pos: 0,
         }
     }
 
@@ -277,6 +295,7 @@ impl AudioState {
         for (key_id, note_state) in self.active_notes_by_id.iter_mut() {
             // Update envelope
             let envelope_multiplier = note_state.update_envelope(dt);
+            note_state.level = envelope_multiplier;
 
             // Check if note should be removed
             if note_state.is_finished(envelope_multiplier) {
@@ -312,7 +331,21 @@ impl AudioState {
         }
 
         // Soft-clip the mix so overlapping notes saturate instead of hard clipping
-        sample.tanh()
+        let sample = sample.tanh();
+        self.scope[self.scope_pos] = sample;
+        self.scope_pos = (self.scope_pos + 1) % SCOPE_LEN;
+        sample
+    }
+
+    pub fn visuals(&self) -> Visuals {
+        let mut scope = self.scope[self.scope_pos..].to_vec();
+        scope.extend_from_slice(&self.scope[..self.scope_pos]);
+        let notes = self
+            .active_notes_by_id
+            .values()
+            .map(|note| (note.frequency, note.level))
+            .collect();
+        Visuals { scope, notes }
     }
 
     /// Start playing the fart sample; returns false if it isn't loaded
