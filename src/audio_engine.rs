@@ -365,12 +365,12 @@ impl AudioState {
         // Process active sample playbacks (for fart sounds)
         let mut samples_to_remove = Vec::new();
         for (i, playback) in self.active_sample_playbacks.iter_mut().enumerate() {
-            if playback.is_finished(self.global_time, self.sample_rate) {
+            if playback.is_finished(self.global_time) {
                 samples_to_remove.push(i);
                 continue;
             }
 
-            let sample_val = playback.get_current_sample(self.global_time, self.sample_rate);
+            let sample_val = playback.get_current_sample(self.global_time);
             sample += sample_val;
         }
 
@@ -384,8 +384,8 @@ impl AudioState {
             self.active_notes_by_id.remove(&key_id);
         }
 
-        // Global volume adjustment - normalized for comfortable listening
-        sample
+        // Soft-clip the mix so overlapping notes saturate instead of hard clipping
+        sample.tanh()
     }
 
     /// Get reference to fart sample for Easter egg

@@ -70,6 +70,7 @@ impl CodeBeatsEngine {
         let device_config = device.default_output_config()?;
 
         let sample_rate = device_config.sample_rate().0 as f32;
+        let channels = device_config.channels() as usize;
         let audio_state = audio_engine::AudioState::new(
             sample_rate,
             config.waveform.clone(),
@@ -83,8 +84,9 @@ impl CodeBeatsEngine {
             &device_config.into(),
             move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {
                 let mut state = audio_state_clone.lock().unwrap();
-                for sample in data.iter_mut() {
-                    *sample = state.generate_sample();
+                for frame in data.chunks_mut(channels) {
+                    let sample = state.generate_sample();
+                    frame.fill(sample);
                 }
             },
             |err| eprintln!("Audio stream error: {}", err),

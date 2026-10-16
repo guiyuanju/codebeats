@@ -53,24 +53,13 @@ impl AudioSample {
         self.samples.len() as f32 / (self.sample_rate as f32 * self.channels as f32)
     }
 
-    /// Get the duration when played at a different sample rate (for proper timing)
-    pub fn duration_at_sample_rate(&self, target_sample_rate: f32) -> f32 {
-        let original_duration = self.duration();
-        // If target sample rate is higher, duration should be longer to maintain original pitch
-        original_duration * (target_sample_rate / self.sample_rate as f32)
-    }
-
-    /// Get a sample at a specific time position with proper sample rate conversion
-    pub fn get_sample_at_time(&self, time_seconds: f32, target_sample_rate: f32) -> f32 {
+    /// Get a sample at a specific time position, interpolating between frames
+    pub fn get_sample_at_time(&self, time_seconds: f32) -> f32 {
         if self.samples.is_empty() {
             return 0.0;
         }
 
-        // Convert time to sample position accounting for sample rate difference
-        // If target rate is higher, we need to slow down the playback
-        let time_scaling = self.sample_rate as f32 / target_sample_rate;
-        let adjusted_time = time_seconds * time_scaling;
-        let sample_pos = adjusted_time * self.sample_rate as f32;
+        let sample_pos = time_seconds * self.sample_rate as f32;
         let frame_index = sample_pos as usize;
 
         // For stereo files, each frame has multiple samples
@@ -106,9 +95,9 @@ impl AudioSample {
         }
     }
 
-    /// Check if the sample playback is finished at a given time with sample rate conversion
-    pub fn is_finished_at_sample_rate(&self, time_seconds: f32, target_sample_rate: f32) -> bool {
-        time_seconds >= self.duration_at_sample_rate(target_sample_rate)
+    /// Check if the sample playback is finished at a given time
+    pub fn is_finished(&self, time_seconds: f32) -> bool {
+        time_seconds >= self.duration()
     }
 }
 
@@ -134,29 +123,19 @@ impl SamplePlayback {
     }
 
     /// Get the current sample value for this playback instance
-    pub fn get_current_sample(&self, current_time: f32, target_sample_rate: f32) -> f32 {
+    pub fn get_current_sample(&self, current_time: f32) -> f32 {
         let elapsed = current_time - self.start_time;
-        if elapsed < 0.0 {
+        if elapsed < 0.0 || self.sample.is_finished(elapsed) {
             return 0.0;
         }
 
-        if self
-            .sample
-            .is_finished_at_sample_rate(elapsed, target_sample_rate)
-        {
-            return 0.0;
-        }
-
-        self.sample.get_sample_at_time(elapsed, target_sample_rate) * self.volume
+        self.sample.get_sample_at_time(elapsed) * self.volume
     }
 
     /// Check if this playback instance is finished
-    pub fn is_finished(&self, current_time: f32, target_sample_rate: f32) -> bool {
+    pub fn is_finished(&self, current_time: f32) -> bool {
         let elapsed = current_time - self.start_time;
-        elapsed >= 0.0
-            && self
-                .sample
-                .is_finished_at_sample_rate(elapsed, target_sample_rate)
+        elapsed >= 0.0 && self.sample.is_finished(elapsed)
     }
 }
 
@@ -188,7 +167,7 @@ mod tests {
         let playback = SamplePlayback::new(sample, 0.0, 0.8);
 
         // Should return sample value multiplied by volume
-        let sample_val = playback.get_current_sample(0.0, 44100.0);
+        let sample_val = playback.get_current_sample(0.0);
         assert!((sample_val - 0.8).abs() < 0.001); // 1.0 * 0.8
     }
 
@@ -200,8 +179,21 @@ mod tests {
             channels: 1,
         };
 
-        // At 0.5 seconds, should be halfway between samples
-        let mid_sample = sample.get_sample_at_time(0.25, 2.0);
+        // At 0.25 seconds, should be halfway between samples
+        let mid_sample = sample.get_sample_at_time(0.25);
         assert!((mid_sample - 0.5).abs() < 0.001);
+    }
+
+    #[test]
+    fn test_playback_speed_follows_file_sample_rate() {
+        // 1 second of stereo audio at 24kHz
+        let sample = AudioSample {
+            samples: vec![0.0; 24000 * 2],
+            sample_rate: 24000,
+            channels: 2,
+        };
+
+        assert!(!sample.is_finished(0.99));
+        assert!(sample.is_finished(1.0));
     }
 }
