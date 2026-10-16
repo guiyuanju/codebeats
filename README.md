@@ -7,9 +7,10 @@ Turn your typing into music: every key you press plays a note.
 ```bash
 cargo run                                    # default config
 cargo run -- --language rust --waveform saw  # pick a language and sound
+cargo run -- tui                             # change settings while playing
 ```
 
-Press Ctrl+C to stop.
+Press Ctrl+C to stop. In the TUI, ↑↓ picks a setting, ←→ changes it, `q` quits; it also shows each key and its note.
 
 ## Options
 

@@ -4,11 +4,12 @@ CodeBeats is a CLI that reads global keyboard state and synthesizes a note for e
 
 ## Architecture
 
-`main.rs` (clap CLI) → `CodeBeatsEngine` (`lib.rs`) → `AudioState` (`audio_engine.rs`) → cpal output stream.
+`main.rs` (clap CLI) or `tui.rs` → `CodeBeatsEngine` (`lib.rs`) → `AudioState` (`audio_engine.rs`) → cpal output stream.
 
 | Module | Role |
 |---|---|
 | `lib.rs` | Engine: opens the audio stream, polls the keyboard, turns key presses into notes |
+| `tui.rs` | `codebeats tui` (ratatui): settings and key log; part of the binary, not the library |
 | `audio_engine.rs` | `AudioState`: active notes, ADSR envelopes, rate limiter, sample playback, mixing |
 | `waveforms.rs` | `Waveform` enum: per-waveform sample generation and ADSR parameters |
 | `keyboard_mapping.rs` | Physical key → `VirtualKeycode` (handles Shift), note name → frequency |
@@ -22,6 +23,13 @@ CodeBeats is a CLI that reads global keyboard state and synthesizes a note for e
 - `DeviceState::checked_new()` is used instead of `new()`, which panics on macOS without Accessibility permission and on Linux without an X11 display; the engine returns a platform-specific hint instead. The keyboard is checked before audio so the macOS permission prompt comes first.
 - `device_query` has no key events, so the engine polls `get_keys()` every 10 ms and diffs against the previous set to find presses and releases.
 - `KeyboardStateTracker` maps a physical key to a `VirtualKeycode`: `Physical(Keycode)` looked up as `format!("{:?}", keycode)` (e.g. `"R"`, `"Key1"`), or `Shifted(name)` when Shift is held on a digit/symbol (e.g. `"Exclamation"`, `"LeftBrace"`). The virtual key chosen on press is remembered so the release stops the same note.
+
+## Front Ends
+
+- `process_input()` polls once and returns `NoteEvent`s; the CLI loop prints them with `--verbose`, the TUI shows them in its key log.
+- Both run the engine on the main thread: the TUI's 10 ms `event::poll` timeout is also the keyboard polling interval, so there are no extra threads (`cpal::Stream` isn't `Send` on macOS anyway).
+- `set_waveform` / `set_volume` affect notes started afterwards; `set_keyboard_config` swaps the mapping. Releases always stop the note by key id, so a key held across a language switch still stops.
+- Keys pressed in the TUI are also seen by `device_query` and play notes.
 
 ## Audio
 

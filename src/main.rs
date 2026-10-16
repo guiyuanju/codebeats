@@ -18,6 +18,8 @@
 //! You should have received a copy of the GNU General Public License
 //! along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+mod tui;
+
 use clap::{Parser, Subcommand};
 use codebeats::{CodeBeatsConfig, CodeBeatsEngine, Waveform, embedded_configs, waveforms};
 
@@ -32,19 +34,19 @@ struct Cli {
     command: Option<Commands>,
 
     /// Language configuration to use
-    #[arg(short, long, default_value = "general")]
+    #[arg(global = true, short, long, default_value = "general")]
     language: String,
 
     /// Waveform type to use
-    #[arg(short, long)]
+    #[arg(global = true, short, long)]
     waveform: Option<String>,
 
     /// Master volume (0.0-1.0)
-    #[arg(short = 'v', long = "volume", default_value = "1.0")]
+    #[arg(global = true, short = 'v', long = "volume", default_value = "1.0")]
     volume: f32,
 
     /// Enable verbose logging
-    #[arg(long)]
+    #[arg(global = true, long)]
     verbose: bool,
 }
 
@@ -56,6 +58,8 @@ enum Commands {
     ListWaveforms,
     /// Show version information
     Version,
+    /// Interactive terminal UI for changing settings while playing
+    Tui,
 }
 
 fn list_configs() {
@@ -108,9 +112,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             show_version();
             return Ok(());
         }
-        None => {
-            // Continue to main program
-        }
+        Some(Commands::Tui) | None => {}
     }
 
     // Validate and clamp volume
@@ -185,6 +187,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("✗ {}", e);
         std::process::exit(1);
     });
+
+    if matches!(cli.command, Some(Commands::Tui)) {
+        tui::run(engine, &cli.language)?;
+        return Ok(());
+    }
 
     if !cli.verbose {
         println!("🎵 CodeBeats started - Press Ctrl+C to exit");
