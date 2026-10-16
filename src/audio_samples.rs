@@ -5,6 +5,7 @@
 
 use hound;
 use std::io::Cursor;
+use std::sync::Arc;
 
 /// Audio sample data loaded from a WAV file
 #[derive(Clone, Debug)]
@@ -105,7 +106,7 @@ impl AudioSample {
 #[derive(Clone, Debug)]
 pub struct SamplePlayback {
     /// Reference to the audio sample data
-    pub sample: AudioSample,
+    pub sample: Arc<AudioSample>,
     /// Start time of playback
     pub start_time: f32,
     /// Volume multiplier for this playback instance
@@ -114,7 +115,7 @@ pub struct SamplePlayback {
 
 impl SamplePlayback {
     /// Create a new sample playback instance
-    pub fn new(sample: AudioSample, start_time: f32, volume: f32) -> Self {
+    pub fn new(sample: Arc<AudioSample>, start_time: f32, volume: f32) -> Self {
         Self {
             sample,
             start_time,
@@ -164,7 +165,7 @@ mod tests {
             channels: 1,
         };
 
-        let playback = SamplePlayback::new(sample, 0.0, 0.8);
+        let playback = SamplePlayback::new(Arc::new(sample), 0.0, 0.8);
 
         // Should return sample value multiplied by volume
         let sample_val = playback.get_current_sample(0.0);

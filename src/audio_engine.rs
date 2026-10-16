@@ -2,8 +2,9 @@
 
 use crate::audio_samples::{AudioSample, SamplePlayback};
 use crate::embedded_configs;
-use crate::waveforms::Waveform;
+use crate::waveforms::{ADSRParams, Waveform};
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// Rate limiter to reduce volume for rapid successive key presses
@@ -54,63 +55,6 @@ pub enum EnvelopeState {
     Release,
 }
 
-#[derive(Clone, Debug)]
-pub struct ADSRParams {
-    pub attack_time: f32,
-    pub decay_time: f32,
-    pub sustain_level: f32,
-    pub release_time: f32,
-}
-
-impl ADSRParams {
-    pub fn natural() -> Self {
-        Self {
-            attack_time: 0.02,
-            decay_time: 0.1,
-            sustain_level: 0.7,
-            release_time: 0.15,
-        }
-    }
-
-    pub fn electronic() -> Self {
-        Self {
-            attack_time: 0.01,
-            decay_time: 0.05,
-            sustain_level: 0.8,
-            release_time: 0.1,
-        }
-    }
-
-    /// Create punchy electronic ADSR (for saw/square)
-    pub fn punchy() -> Self {
-        Self {
-            attack_time: 0.005,
-            decay_time: 0.02,
-            sustain_level: 0.6,
-            release_time: 0.08,
-        }
-    }
-
-    pub fn cyberpunk() -> Self {
-        Self {
-            attack_time: 0.03,
-            decay_time: 0.15,
-            sustain_level: 0.65,
-            release_time: 0.25,
-        }
-    }
-
-    /// Create fart ADSR (quick attack, irregular sustain, longer release)
-    pub fn fart() -> Self {
-        Self {
-            attack_time: 0.01,
-            decay_time: 0.08,
-            sustain_level: 0.75,
-            release_time: 0.3,
-        }
-    }
-}
-
 /// Individual note state with envelope and synthesis parameters
 pub struct NoteState {
     pub frequency: f32,
@@ -120,7 +64,7 @@ pub struct NoteState {
     pub envelope_time: f32,
     pub adsr: ADSRParams,
     pub waveform: Waveform,
-    pub start_time: std::time::Instant,
+    pub hold_time: f32,
     pub current_hold_volume: f32,
     pub target_hold_volume: f32,
 }
@@ -135,7 +79,7 @@ impl NoteState {
             envelope_time: 0.0,
             adsr: adsr_params,
             waveform,
-            start_time: std::time::Instant::now(),
+            hold_time: 0.0,
             current_hold_volume: 1.0,
             target_hold_volume: 1.0,
         }
@@ -206,10 +150,10 @@ impl NoteState {
 
     /// Update smooth hold duration volume to prevent audio crackling
     fn update_smooth_hold_volume(&mut self, sample_rate: f32) {
-        let hold_duration = self.start_time.elapsed().as_secs_f32();
+        self.hold_time += 1.0 / sample_rate;
 
         // Calculate target volume based on hold duration
-        self.target_hold_volume = match hold_duration {
+        self.target_hold_volume = match self.hold_time {
             t if t < 0.5 => 1.0, // Normal volume for first 0.5 seconds
             t if t < 1.0 => 0.8, // Slight reduction after 0.5s
             t if t < 2.0 => 0.6, // More reduction after 1s
@@ -249,45 +193,27 @@ pub struct AudioState {
     pub active_notes_by_id: HashMap<String, NoteState>,
     sample_rate: f32,
     current_waveform: Waveform,
-    default_adsr: ADSRParams,
     master_volume: f32,
-    filter_cutoff: f32,
     rate_limiter: RateLimiter,
     // Sample playback support
-    fart_sample: Option<AudioSample>,
+    fart_sample: Option<Arc<AudioSample>>,
     active_sample_playbacks: Vec<SamplePlayback>,
     global_time: f32,
 }
 
 impl AudioState {
-    pub fn new(
-        sample_rate: f32,
-        waveform: Waveform,
-        master_volume: f32,
-        filter_cutoff: f32,
-    ) -> Self {
-        let default_adsr = match waveform {
-            Waveform::Natural => ADSRParams::natural(),
-            Waveform::Electronic => ADSRParams::electronic(),
-            Waveform::Saw | Waveform::Square => ADSRParams::punchy(),
-            Waveform::Cyberpunk => ADSRParams::cyberpunk(),
-            Waveform::Triangle => ADSRParams::electronic(),
-            Waveform::Fart => ADSRParams::fart(),
-            Waveform::Bass => ADSRParams::cyberpunk(), // Bass uses analog-style envelope
-        };
-
+    pub fn new(sample_rate: f32, waveform: Waveform, master_volume: f32) -> Self {
         // Load the embedded fart sample
         let fart_sample = AudioSample::load_from_bytes(embedded_configs::get_fart_audio_data())
             .map_err(|e| eprintln!("Warning: Could not load embedded fart sample: {}", e))
-            .ok();
+            .ok()
+            .map(Arc::new);
 
         Self {
             active_notes_by_id: HashMap::new(),
             sample_rate,
             current_waveform: waveform,
-            default_adsr,
             master_volume,
-            filter_cutoff,
             rate_limiter: RateLimiter::new(),
             fart_sample,
             active_sample_playbacks: Vec::new(),
@@ -296,11 +222,6 @@ impl AudioState {
     }
 
     pub fn stop_note_with_id(&mut self, id: &str) {
-        // For fart waveform, samples play to completion, no need to stop
-        if matches!(self.current_waveform, Waveform::Fart) {
-            return;
-        }
-
         if let Some(note) = self.active_notes_by_id.get_mut(id) {
             note.release();
         }
@@ -315,20 +236,16 @@ impl AudioState {
         let adjusted_volume = volume * self.master_volume * rate_limit_multiplier;
 
         // Handle fart waveform with audio sample
-        if matches!(self.current_waveform, Waveform::Fart) {
-            if let Some(ref fart_sample) = self.fart_sample {
-                let playback =
-                    SamplePlayback::new(fart_sample.clone(), self.global_time, adjusted_volume);
-                self.active_sample_playbacks.push(playback);
-                return adjusted_volume;
-            }
-            // Fallback to synthetic if sample loading failed
+        // Fall back to synthesis if the sample failed to load
+        if matches!(self.current_waveform, Waveform::Fart) && self.play_fart_sample(adjusted_volume)
+        {
+            return adjusted_volume;
         }
 
         let note_state = NoteState::new(
             frequency,
             adjusted_volume,
-            self.default_adsr.clone(),
+            self.current_waveform.adsr(),
             self.current_waveform,
         );
         self.active_notes_by_id
@@ -388,29 +305,14 @@ impl AudioState {
         sample.tanh()
     }
 
-    /// Get reference to fart sample for Easter egg
-    pub fn get_fart_sample(&self) -> &Option<AudioSample> {
-        &self.fart_sample
-    }
-
-    /// Get current global time for Easter egg
-    pub fn get_global_time(&self) -> f32 {
-        self.global_time
-    }
-
-    /// Add sample playback for Easter egg
-    pub fn add_sample_playback(&mut self, playback: SamplePlayback) {
+    /// Start playing the fart sample; returns false if it isn't loaded
+    pub fn play_fart_sample(&mut self, volume: f32) -> bool {
+        let Some(fart_sample) = &self.fart_sample else {
+            return false;
+        };
+        let playback = SamplePlayback::new(fart_sample.clone(), self.global_time, volume);
         self.active_sample_playbacks.push(playback);
-    }
-
-    /// Set the waveform for the audio engine
-    pub fn set_waveform(&mut self, waveform: Waveform) {
-        self.current_waveform = waveform;
-    }
-
-    /// Set the master volume for the audio engine
-    pub fn set_volume(&mut self, volume: f32) {
-        self.master_volume = volume.clamp(0.0, 1.0);
+        true
     }
 }
 
@@ -420,7 +322,7 @@ mod tests {
 
     #[test]
     fn test_adsr_creation() {
-        let adsr = ADSRParams::natural();
+        let adsr = Waveform::Natural.adsr();
         assert_eq!(adsr.attack_time, 0.02);
         assert_eq!(adsr.sustain_level, 0.7);
     }
@@ -430,7 +332,7 @@ mod tests {
         use crate::waveforms::Waveform;
 
         // Test AudioState creation with fart waveform
-        let audio_state = AudioState::new(44100.0, Waveform::Fart, 1.0, 1200.0);
+        let audio_state = AudioState::new(44100.0, Waveform::Fart, 1.0);
 
         // Should create successfully regardless of whether sample file exists
         assert_eq!(audio_state.sample_rate, 44100.0);
@@ -451,13 +353,13 @@ mod tests {
 
     #[test]
     fn test_audio_state_creation() {
-        let state = AudioState::new(44100.0, Waveform::Electronic, 1.0, 1200.0);
+        let state = AudioState::new(44100.0, Waveform::Electronic, 1.0);
         assert_eq!(state.sample_rate, 44100.0);
     }
 
     #[test]
     fn test_note_lifecycle() {
-        let mut state = AudioState::new(44100.0, Waveform::Electronic, 1.0, 1200.0);
+        let mut state = AudioState::new(44100.0, Waveform::Electronic, 1.0);
 
         // Start note
         state.start_note_with_id("A", 440.0, 0.5);

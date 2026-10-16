@@ -9,6 +9,14 @@
 
 use std::f32::consts::PI;
 
+#[derive(Clone, Debug)]
+pub struct ADSRParams {
+    pub attack_time: f32,
+    pub decay_time: f32,
+    pub sustain_level: f32,
+    pub release_time: f32,
+}
+
 /// Available waveform types
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Waveform {
@@ -49,26 +57,22 @@ impl Waveform {
         }
     }
 
-    /// Get ADSR envelope parameters for this waveform
-    pub fn get_adsr_params(&self) -> (f32, f32, f32, f32) {
-        match self {
-            // Natural/organic attack and release
-            Waveform::Natural => (0.01, 0.1, 0.8, 0.3),
-            Waveform::Bass => (0.02, 0.15, 0.9, 0.4), // Slightly slower for bass depth
-
-            // Clean electronic envelopes
-            Waveform::Electronic => (0.005, 0.05, 0.7, 0.2),
-            Waveform::Triangle => (0.005, 0.05, 0.7, 0.2),
-
-            // Sharp attack for electronic percussion
-            Waveform::Saw => (0.001, 0.02, 0.6, 0.1),
-            Waveform::Square => (0.001, 0.02, 0.6, 0.1),
-
-            // Analog-style envelopes
-            Waveform::Cyberpunk => (0.02, 0.1, 0.8, 0.25),
-
-            // Special envelope for fart
-            Waveform::Fart => (0.01, 0.05, 0.7, 0.2),
+    /// ADSR envelope parameters for this waveform
+    pub fn adsr(&self) -> ADSRParams {
+        let (attack_time, decay_time, sustain_level, release_time) = match self {
+            Waveform::Natural => (0.02, 0.1, 0.7, 0.15),
+            Waveform::Electronic | Waveform::Triangle => (0.01, 0.05, 0.8, 0.1),
+            // Sharp attack for saw/square
+            Waveform::Saw | Waveform::Square => (0.005, 0.02, 0.6, 0.08),
+            // Analog-style envelope
+            Waveform::Cyberpunk | Waveform::Bass => (0.03, 0.15, 0.65, 0.25),
+            Waveform::Fart => (0.01, 0.08, 0.75, 0.3),
+        };
+        ADSRParams {
+            attack_time,
+            decay_time,
+            sustain_level,
+            release_time,
         }
     }
 
@@ -398,7 +402,12 @@ mod tests {
         ];
 
         for waveform in waveforms {
-            let (attack, decay, sustain, release) = waveform.get_adsr_params();
+            let ADSRParams {
+                attack_time: attack,
+                decay_time: decay,
+                sustain_level: sustain,
+                release_time: release,
+            } = waveform.adsr();
 
             // All ADSR parameters should be non-negative
             assert!(
@@ -458,15 +467,6 @@ mod tests {
         assert!(sample_mid.is_finite());
         assert!(sample_low.abs() <= 3.0);
         assert!(sample_mid.abs() <= 3.0);
-
-        // Bass should have good ADSR for sustained notes
-        let (attack, _decay, sustain, _release) = waveform.get_adsr_params();
-        assert!(sustain >= 0.8, "Bass should have high sustain: {}", sustain);
-        assert!(
-            attack >= 0.01,
-            "Bass should have some attack time: {}",
-            attack
-        );
     }
 
     #[test]

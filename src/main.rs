@@ -177,7 +177,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         waveform,
         keyboard_config,
         volume,
-        filter_cutoff: 1200.0,
         verbose: cli.verbose,
     };
 
