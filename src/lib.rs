@@ -227,8 +227,9 @@ impl CodeBeatsEngine {
             .map(|(_, _, note)| NoteEvent::Released { key, note })
     }
 
-    pub fn visuals(&self) -> audio_engine::Visuals {
-        self.audio_state.lock().unwrap().visuals()
+    /// Recent output samples for an oscilloscope, oldest first
+    pub fn scope(&self) -> Vec<f32> {
+        self.audio_state.lock().unwrap().scope()
     }
 
     pub fn config(&self) -> &CodeBeatsConfig {

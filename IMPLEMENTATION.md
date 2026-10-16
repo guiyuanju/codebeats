@@ -9,7 +9,7 @@ CodeBeats is a CLI that reads global keyboard state and synthesizes a note for e
 | Module | Role |
 |---|---|
 | `lib.rs` | Engine: opens the audio stream, polls the keyboard, turns key presses into notes |
-| `tui.rs` | Default front end (ratatui): oscilloscope, lit piano keys, settings; part of the binary, not the library |
+| `tui.rs` | Default front end (ratatui): full-screen oscilloscope and a one-line settings bar; part of the binary, not the library |
 | `audio_engine.rs` | `AudioState`: active notes, ADSR envelopes, rate limiter, sample playback, mixing |
 | `waveforms.rs` | `Waveform` enum: per-waveform sample generation and ADSR parameters |
 | `keyboard_mapping.rs` | Physical key → `VirtualKeycode` (handles Shift), note name → frequency |
@@ -27,8 +27,8 @@ CodeBeats is a CLI that reads global keyboard state and synthesizes a note for e
 ## Front Ends
 
 - The TUI opens unless `--plain`/`--verbose` is given or stdout isn't a terminal.
-- `process_input()` polls once and returns `NoteEvent`s; the plain loop prints them with `--verbose`, the TUI only uses `EasterEgg` to show a banner.
-- `visuals()` returns the last 4096 output samples (a ring buffer written by the audio callback) and each sounding note's frequency and envelope level. The oscilloscope shows ~1200 samples starting at a rising zero crossing so periodic waves hold still, with a smoothed auto range; the piano (A1–B5) lights keys by envelope level. The TUI redraws about every 16 ms.
+- `process_input()` polls once and returns `NoteEvent`s; the plain loop prints them with `--verbose`, the TUI only uses `EasterEgg` to show a message in the bar.
+- `scope()` returns the last 4096 output samples, a ring buffer written by the audio callback. The oscilloscope shows ~1200 samples starting at a rising zero crossing so periodic waves hold still, with a smoothed auto range. Colors are ANSI (green, dark gray, reverse video) so they follow the terminal theme. The TUI redraws about every 16 ms.
 - Both run the engine on the main thread: the TUI's 10 ms `event::poll` timeout is also the keyboard polling interval, so there are no extra threads (`cpal::Stream` isn't `Send` on macOS anyway).
 - `set_waveform` / `set_volume` affect notes started afterwards; `set_keyboard_config` swaps the mapping. Releases always stop the note by key id, so a key held across a language switch still stops.
 - Keys pressed in the TUI are also seen by `device_query` and play notes.

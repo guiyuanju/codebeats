@@ -9,7 +9,7 @@ cargo run                                    # opens the TUI
 cargo run -- --language rust --waveform saw  # start with a language and sound
 ```
 
-The TUI shows a live oscilloscope and lights up the piano keys you play. ←→ picks a setting, ↑↓ changes it, `q` quits. Keep typing in any app — every key plays.
+The TUI is a live oscilloscope of what you play, with a one-line settings bar. ←→ picks a setting, ↑↓ changes it, `q` quits. Keep typing in any app — every key plays.
 
 Use `--plain` for a plain terminal mode without the TUI (Ctrl+C to stop).
 
